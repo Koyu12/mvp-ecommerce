@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { Address } from './account';
 import { required } from './text';
 
 // Checkout. The Cart is bought as a whole; prices and the Shipping fee always come from the database.
@@ -32,15 +33,7 @@ export const OrderSummary = z.object({
 });
 export type OrderSummary = z.infer<typeof OrderSummary>;
 // The Address copied at checkout.
-export const OrderAddress = z.object({
-  recipientName: z.string(),
-  phone: z.string(),
-  line1: z.string(),
-  line2: z.string().nullable(),
-  city: z.string(),
-  region: z.string(),
-  postalCode: z.string(),
-});
+export const OrderAddress = Address.omit({ id: true });
 export const Shipment = z.object({ courier: z.string(), trackingNumber: z.string(), shippedAt: z.iso.datetime() });
 export type Shipment = z.infer<typeof Shipment>;
 export const Order = OrderSummary.extend({

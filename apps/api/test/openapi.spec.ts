@@ -310,9 +310,31 @@ describe('OpenAPI document', () => {
     ];
   };
 
+  const accountCases = (): Case[] => {
+    const me = async () => (await theCustomer()).a;
+    const newAddress = async () => (await (await me()).post('/api/addresses').send(ADDRESS).expect(201)).body.id as string;
+    return [
+      // Addresses
+      { route: 'GET /api/addresses', run: async () => (await me()).get('/api/addresses') },
+      { route: 'POST /api/addresses', run: async () => (await me()).post('/api/addresses').send(ADDRESS) },
+      { route: 'POST /api/addresses', run: async () => (await me()).post('/api/addresses').send({}) },
+      { route: 'GET /api/addresses/{id}', run: async () => (await me()).get(`/api/addresses/${await newAddress()}`) },
+      { route: 'GET /api/addresses/{id}', run: async () => (await me()).get('/api/addresses/nope') },
+      { route: 'PATCH /api/addresses/{id}', run: async () => (await me()).patch(`/api/addresses/${await newAddress()}`).send({ city: 'Bandung', line2: '' }) },
+      { route: 'PATCH /api/addresses/{id}', run: async () => (await me()).patch(`/api/addresses/${await newAddress()}`).send({ city: '' }) },
+      { route: 'PATCH /api/addresses/{id}', run: async () => (await me()).patch('/api/addresses/nope').send({ city: 'Bandung' }) },
+      { route: 'DELETE /api/addresses/{id}', run: async () => (await me()).delete(`/api/addresses/${await newAddress()}`) },
+      { route: 'DELETE /api/addresses/{id}', run: async () => (await me()).delete('/api/addresses/nope') },
+      // Profile
+      { route: 'GET /api/profile', run: async () => (await me()).get('/api/profile') },
+      { route: 'PATCH /api/profile', run: async () => (await me()).patch('/api/profile').send({ name: 'Ann Renamed', phone: '' }) },
+      { route: 'PATCH /api/profile', run: async () => (await me()).patch('/api/profile').send({ name: '' }) },
+    ];
+  };
+
   // The contract: each case's real response is documented, and fits the documented schema.
   const ajv = addFormats(new Ajv({ strict: false }));
-  const cases = [...ordersCases(), ...catalogCases()];
+  const cases = [...ordersCases(), ...catalogCases(), ...accountCases()];
   const seen = new Map<string, Set<string>>();
 
   // The status is documented, and the body fits the schema documented for it.
