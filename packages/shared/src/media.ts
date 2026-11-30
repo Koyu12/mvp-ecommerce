@@ -8,4 +8,6 @@ export const UploadRequest = z.object({
   size: z.int().min(1).max(MAX_IMAGE_BYTES),
 });
 export type UploadRequest = z.input<typeof UploadRequest>;
-export type UploadTarget = { uploadUrl: string; url: string };
+// A response schema: it documents the API and drives the contract test; nothing parses a real response with it.
+export const UploadTarget = z.object({ uploadUrl: z.string(), url: z.string() });
+export type UploadTarget = z.infer<typeof UploadTarget>;

@@ -8,6 +8,7 @@ import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { seedAdmin } from '../src/auth/seed';
 import { PrismaService } from '../src/infra/prisma.service';
+import { RedisService } from '../src/infra/redis.service';
 import { FakeGoogle } from './fakes';
 import { createTestApp, TestApp } from './test-app';
 
@@ -365,9 +366,24 @@ describe('OpenAPI document', () => {
     ];
   };
 
+  const mediaCases = (): Case[] => [
+    // Uploads
+    { route: 'POST /api/admin/uploads', run: async () => (await theAdmin()).post('/api/admin/uploads').send({ contentType: 'image/png', size: 1000 }) },
+    { route: 'POST /api/admin/uploads', run: async () => (await theAdmin()).post('/api/admin/uploads').send({ contentType: 'image/svg+xml', size: 1000 }) },
+    // Health
+    { route: 'GET /api/health', run: () => t.http().get('/api/health') },
+    {
+      route: 'GET /api/health',
+      run: () => {
+        vi.spyOn(t.app.get(RedisService), 'ping').mockRejectedValueOnce(new Error('down'));
+        return t.http().get('/api/health');
+      },
+    },
+  ];
+
   // The contract: each case's real response is documented, and fits the documented schema.
   const ajv = addFormats(new Ajv({ strict: false }));
-  const cases = [...ordersCases(), ...catalogCases(), ...accountCases(), ...cartCases()];
+  const cases = [...ordersCases(), ...catalogCases(), ...accountCases(), ...cartCases(), ...mediaCases()];
   const seen = new Map<string, Set<string>>();
 
   // The status is documented, and the body fits the schema documented for it.
@@ -404,7 +420,8 @@ describe('OpenAPI document', () => {
     }
   });
 
-  it('has a case for every status each tested route documents', () => {
+  it('has a case for every route, and for every status each documents', () => {
+    expect(servedRoutes(t).filter((r) => !seen.has(r)), 'routes no case exercises').toEqual([]);
     for (const [route, statuses] of seen) {
       const documented = Object.keys(operation(route)!.responses).filter((s) => s !== 'default');
       expect(documented.filter((s) => !statuses.has(s)), `${route} documents statuses no case covers`).toEqual([]);
