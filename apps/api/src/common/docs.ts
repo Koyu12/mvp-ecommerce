@@ -2,8 +2,8 @@ import type { INestApplication } from '@nestjs/common';
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
 import type { Auth } from '../auth/auth';
 
-// Swagger UI at /docs and the OpenAPI document at /docs-json. On outside production; API_DOCS=true or false overrides.
-export const docsEnabled = () => (process.env.API_DOCS ?? String(process.env.NODE_ENV !== 'production')) === 'true';
+// Swagger UI at /docs and the OpenAPI document at /docs-json. Opt-in only: the API image sets no NODE_ENV, so API_DOCS=true is the one switch.
+export const docsEnabled = () => process.env.API_DOCS === 'true';
 
 export function setupDocs(app: INestApplication, auth: Auth): void {
   if (!docsEnabled()) return;
@@ -18,7 +18,13 @@ export function setupDocs(app: INestApplication, auth: Auth): void {
   let merged: Promise<typeof document> | undefined;
   app.use('/docs-json', (_req: unknown, res: { json(body: unknown): void }, next: (error?: unknown) => void) => {
     merged ??= withAuthRoutes(document, auth);
-    merged.then((d) => res.json(d), next);
+    merged.then(
+      (d) => res.json(d),
+      (error: unknown) => {
+        merged = undefined; // so the next request retries
+        next(error);
+      },
+    );
   });
   SwaggerModule.setup('docs', app, document);
 }
