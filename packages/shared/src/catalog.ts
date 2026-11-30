@@ -7,12 +7,16 @@ const ids = z.array(z.string().min(1)).max(20);
 // A Category or an Option type.
 export const NameInput = z.object({ name: required(100) });
 export type NameInput = z.input<typeof NameInput>;
-export type Category = { id: string; name: string };
+// Response schemas document the API and drive the contract test; nothing parses a real response with them.
+export const Category = z.object({ id: z.string(), name: z.string() });
+export type Category = z.infer<typeof Category>;
 
 export const OptionValueInput = z.object({ value: required(50) });
 export type OptionValueInput = z.input<typeof OptionValueInput>;
-export type OptionValue = { id: string; value: string };
-export type OptionType = { id: string; name: string; values: OptionValue[] };
+export const OptionValue = z.object({ id: z.string(), value: z.string() });
+export type OptionValue = z.infer<typeof OptionValue>;
+export const OptionType = z.object({ id: z.string(), name: z.string(), values: z.array(OptionValue) });
+export type OptionType = z.infer<typeof OptionType>;
 
 export const ProductInput = z.object({
   name: required(200),
@@ -62,29 +66,32 @@ export type StockState = 'in_stock' | 'low_stock' | 'out_of_stock';
 export const stockState = (stock: number, quantity = 0): StockState =>
   stock === 0 ? 'out_of_stock' : stock <= LOW_STOCK || stock < quantity ? 'low_stock' : 'in_stock';
 
-export type AdminVariant = {
-  id: string;
-  productId: string;
-  sku: string;
-  stock: number;
-  price: number | null;
-  effectivePrice: number;
-  archived: boolean;
-  optionValueIds: string[];
-  image: string | null;
-};
-export type AdminProduct = {
-  id: string;
-  name: string;
-  description: string;
-  categoryId: string;
-  price: number;
-  archived: boolean;
-  optionTypeIds: string[];
-  images: string[];
-  variants: AdminVariant[];
-};
-export type LowStockVariant = AdminVariant & { productName: string };
+export const AdminVariant = z.object({
+  id: z.string(),
+  productId: z.string(),
+  sku: z.string(),
+  stock: z.int(),
+  price: z.int().nullable(),
+  effectivePrice: z.int(),
+  archived: z.boolean(),
+  optionValueIds: z.array(z.string()),
+  image: z.string().nullable(),
+});
+export type AdminVariant = z.infer<typeof AdminVariant>;
+export const AdminProduct = z.object({
+  id: z.string(),
+  name: z.string(),
+  description: z.string(),
+  categoryId: z.string(),
+  price: z.int(),
+  archived: z.boolean(),
+  optionTypeIds: z.array(z.string()),
+  images: z.array(z.string()),
+  variants: z.array(AdminVariant),
+});
+export type AdminProduct = z.infer<typeof AdminProduct>;
+export const LowStockVariant = AdminVariant.extend({ productName: z.string() });
+export type LowStockVariant = z.infer<typeof LowStockVariant>;
 
 // Storefront. Public, so only Products and Variants on sale (not Archived) ever appear.
 const csv = z
@@ -105,26 +112,36 @@ export const StorefrontQuery = z.object({
 });
 export type StorefrontQuery = z.input<typeof StorefrontQuery>;
 
-export type ProductSummary = {
-  id: string;
-  name: string;
-  categoryId: string;
+export const ProductSummary = z.object({
+  id: z.string(),
+  name: z.string(),
+  categoryId: z.string(),
   // Lowest effective price among its Variants on sale.
-  fromPrice: number;
-  inStock: boolean;
+  fromPrice: z.int(),
+  inStock: z.boolean(),
   // Its main image, if it has any.
-  image: string | null;
-};
-export type ProductPage = { items: ProductSummary[]; total: number; page: number; pageSize: number };
+  image: z.string().nullable(),
+});
+export type ProductSummary = z.infer<typeof ProductSummary>;
+export const ProductPage = z.object({ items: z.array(ProductSummary), total: z.int(), page: z.int(), pageSize: z.int() });
+export type ProductPage = z.infer<typeof ProductPage>;
 
-export type StorefrontVariant = { id: string; optionValueIds: string[]; effectivePrice: number; stock: number; image: string | null };
-export type StorefrontProduct = {
-  id: string;
-  name: string;
-  description: string;
-  category: Category;
-  images: string[];
+export const StorefrontVariant = z.object({
+  id: z.string(),
+  optionValueIds: z.array(z.string()),
+  effectivePrice: z.int(),
+  stock: z.int(),
+  image: z.string().nullable(),
+});
+export type StorefrontVariant = z.infer<typeof StorefrontVariant>;
+export const StorefrontProduct = z.object({
+  id: z.string(),
+  name: z.string(),
+  description: z.string(),
+  category: Category,
+  images: z.array(z.string()),
   // Only the Option values some Variant on sale uses, so every pick can resolve to a Variant.
-  optionTypes: OptionType[];
-  variants: StorefrontVariant[];
-};
+  optionTypes: z.array(OptionType),
+  variants: z.array(StorefrontVariant),
+});
+export type StorefrontProduct = z.infer<typeof StorefrontProduct>;

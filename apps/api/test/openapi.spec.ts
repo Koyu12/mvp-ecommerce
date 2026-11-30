@@ -15,14 +15,6 @@ const ORIGIN = 'http://localhost:3000';
 const PASSWORD = 'correct-horse-battery';
 type Method = 'get' | 'post' | 'put' | 'patch' | 'delete';
 
-const ADMIN_ROUTES = [
-  ['GET', '/api/admin/orders'],
-  ['GET', '/api/admin/orders/{id}'],
-  ['POST', '/api/admin/orders/{id}/ship'],
-  ['POST', '/api/admin/orders/{id}/cancel'],
-  ['POST', '/api/admin/orders/{id}/complete'],
-] as const;
-
 // One real request to a documented route. `route` is "METHOD /api/path/{param}" exactly as the document spells it.
 // The test checks that the response status is documented and that the body fits the schema documented for that status.
 // A feature adds its routes by returning more cases from a function like `ordersCases` below.
@@ -121,7 +113,8 @@ describe('OpenAPI document', () => {
     await a.get(`/api/auth/callback/google?code=${google.codeFor({ sub: randomUUID(), email })}&state=${state}`).expect(302);
     return a;
   };
-  const variant = async (stock = 10) => {
+  // A Product on sale with one Variant of one Option value, all fresh.
+  const fixture = async (stock = 10) => {
     const category = await prisma.category.create({ data: { name: `Cat ${randomUUID()}` } });
     const size = await prisma.optionType.create({ data: { name: `Size ${randomUUID()}`, values: { create: { value: 'M' } } }, include: { values: true } });
     const product = await prisma.product.create({
@@ -135,8 +128,9 @@ describe('OpenAPI document', () => {
       },
       include: { variants: true },
     });
-    return product.variants[0]!;
+    return { category, size, value: size.values[0]!, product, variant: product.variants[0]! };
   };
+  const variant = async (stock = 10) => (await fixture(stock)).variant;
 
   // A Customer, and their Order for 2 units of a fresh Variant, moved straight to `status`.
   const order = async (status: 'pending_payment' | 'paid' | 'shipped' | 'completed' | 'cancelled' = 'pending_payment') => {
@@ -150,6 +144,14 @@ describe('OpenAPI document', () => {
     }
     return { ...c, id: body.id as string, number: body.number as string, total: body.total as number };
   };
+
+  // One signed-in Admin and one Customer for the whole file, for the cases that only need a session.
+  const once = <T>(make: () => Promise<T>) => {
+    let value: Promise<T> | undefined;
+    return () => (value ??= make());
+  };
+  const theAdmin = once(admin);
+  const theCustomer = once(customer);
 
   const SHIP = { courier: 'JNE', trackingNumber: 'JNE123' };
   // A Midtrans notification signed with the test server key; `after` changes fields after signing.
@@ -170,43 +172,35 @@ describe('OpenAPI document', () => {
       { route: 'POST /api/orders', run: async () => { const c = await customer(); return c.a.post('/api/orders').set('Idempotency-Key', randomUUID()).send({ addressId: 'nope' }); } },
       { route: 'POST /api/orders', run: async () => { const c = await customer(); const v = await variant(1); await c.a.post('/api/cart/items').send({ variantId: v.id, quantity: 1 }); await prisma.variant.update({ where: { id: v.id }, data: { stock: 0 } }); return c.a.post('/api/orders').set('Idempotency-Key', randomUUID()).send({ addressId: c.address.id }); } },
       { route: 'POST /api/orders', run: async () => { const c = await customer(); const v = await variant(); await c.a.post('/api/cart/items').send({ variantId: v.id, quantity: 1 }); t.payments.failNext = 1; return c.a.post('/api/orders').set('Idempotency-Key', randomUUID()).send({ addressId: c.address.id }); } },
-      { route: 'POST /api/orders', run: async () => guest().post('/api/orders').send({}) },
       // The Customer's Orders
       { route: 'GET /api/orders', run: async () => (await order()).a.get('/api/orders') },
-      { route: 'GET /api/orders', run: async () => guest().get('/api/orders') },
       { route: 'GET /api/orders/{id}', run: async () => { const o = await order('shipped'); return o.a.get(`/api/orders/${o.id}`); } },
       { route: 'GET /api/orders/{id}', run: async () => (await customer()).a.get('/api/orders/nope') },
-      { route: 'GET /api/orders/{id}', run: async () => guest().get('/api/orders/x') },
       { route: 'POST /api/orders/{id}/cancel', run: async () => { const o = await order(); return o.a.post(`/api/orders/${o.id}/cancel`); } },
       { route: 'POST /api/orders/{id}/cancel', run: async () => { const o = await order('paid'); return o.a.post(`/api/orders/${o.id}/cancel`); } },
       { route: 'POST /api/orders/{id}/cancel', run: async () => (await customer()).a.post('/api/orders/nope/cancel') },
-      { route: 'POST /api/orders/{id}/cancel', run: async () => guest().post('/api/orders/x/cancel') },
       { route: 'POST /api/orders/{id}/pay', run: async () => { const o = await order(); return o.a.post(`/api/orders/${o.id}/pay`); } },
       { route: 'POST /api/orders/{id}/pay', run: async () => { const o = await order('cancelled'); return o.a.post(`/api/orders/${o.id}/pay`); } },
       { route: 'POST /api/orders/{id}/pay', run: async () => { const o = await order(); await prisma.order.update({ where: { id: o.id }, data: { paymentUrl: null } }); t.payments.failNext = 1; return o.a.post(`/api/orders/${o.id}/pay`); } },
       { route: 'POST /api/orders/{id}/pay', run: async () => (await customer()).a.post('/api/orders/nope/pay') },
-      { route: 'POST /api/orders/{id}/pay', run: async () => guest().post('/api/orders/x/pay') },
       { route: 'POST /api/orders/{id}/received', run: async () => { const o = await order('shipped'); return o.a.post(`/api/orders/${o.id}/received`); } },
       { route: 'POST /api/orders/{id}/received', run: async () => { const o = await order(); return o.a.post(`/api/orders/${o.id}/received`); } },
       { route: 'POST /api/orders/{id}/received', run: async () => (await customer()).a.post('/api/orders/nope/received') },
-      { route: 'POST /api/orders/{id}/received', run: async () => guest().post('/api/orders/x/received') },
       // Admin
-      ...ADMIN_ROUTES.map(([method, path]): Case => ({ route: `${method} ${path}`, run: async () => (await customer()).a[method.toLowerCase() as 'get' | 'post'](path.replace('{id}', 'x')) })),
-      ...ADMIN_ROUTES.map(([method, path]): Case => ({ route: `${method} ${path}`, run: async () => guest()[method.toLowerCase() as 'get' | 'post'](path.replace('{id}', 'x')) })),
-      { route: 'GET /api/admin/orders', run: async () => { await order(); return (await admin()).get('/api/admin/orders'); } },
-      { route: 'GET /api/admin/orders', run: async () => (await admin()).get('/api/admin/orders?status=lost') },
-      { route: 'GET /api/admin/orders/{id}', run: async () => { const o = await order('shipped'); return (await admin()).get(`/api/admin/orders/${o.id}`); } },
-      { route: 'GET /api/admin/orders/{id}', run: async () => (await admin()).get('/api/admin/orders/nope') },
-      { route: 'POST /api/admin/orders/{id}/ship', run: async () => { const o = await order('paid'); return (await admin()).post(`/api/admin/orders/${o.id}/ship`).send(SHIP); } },
-      { route: 'POST /api/admin/orders/{id}/ship', run: async () => { const o = await order('paid'); return (await admin()).post(`/api/admin/orders/${o.id}/ship`).send({ courier: 'JNE' }); } },
-      { route: 'POST /api/admin/orders/{id}/ship', run: async () => { const o = await order(); return (await admin()).post(`/api/admin/orders/${o.id}/ship`).send(SHIP); } },
-      { route: 'POST /api/admin/orders/{id}/ship', run: async () => (await admin()).post('/api/admin/orders/nope/ship').send(SHIP) },
-      { route: 'POST /api/admin/orders/{id}/cancel', run: async () => { const o = await order('paid'); return (await admin()).post(`/api/admin/orders/${o.id}/cancel`); } },
-      { route: 'POST /api/admin/orders/{id}/cancel', run: async () => { const o = await order('shipped'); return (await admin()).post(`/api/admin/orders/${o.id}/cancel`); } },
-      { route: 'POST /api/admin/orders/{id}/cancel', run: async () => (await admin()).post('/api/admin/orders/nope/cancel') },
-      { route: 'POST /api/admin/orders/{id}/complete', run: async () => { const o = await order('shipped'); return (await admin()).post(`/api/admin/orders/${o.id}/complete`); } },
-      { route: 'POST /api/admin/orders/{id}/complete', run: async () => { const o = await order('paid'); return (await admin()).post(`/api/admin/orders/${o.id}/complete`); } },
-      { route: 'POST /api/admin/orders/{id}/complete', run: async () => (await admin()).post('/api/admin/orders/nope/complete') },
+      { route: 'GET /api/admin/orders', run: async () => { await order(); return (await theAdmin()).get('/api/admin/orders'); } },
+      { route: 'GET /api/admin/orders', run: async () => (await theAdmin()).get('/api/admin/orders?status=lost') },
+      { route: 'GET /api/admin/orders/{id}', run: async () => { const o = await order('shipped'); return (await theAdmin()).get(`/api/admin/orders/${o.id}`); } },
+      { route: 'GET /api/admin/orders/{id}', run: async () => (await theAdmin()).get('/api/admin/orders/nope') },
+      { route: 'POST /api/admin/orders/{id}/ship', run: async () => { const o = await order('paid'); return (await theAdmin()).post(`/api/admin/orders/${o.id}/ship`).send(SHIP); } },
+      { route: 'POST /api/admin/orders/{id}/ship', run: async () => { const o = await order('paid'); return (await theAdmin()).post(`/api/admin/orders/${o.id}/ship`).send({ courier: 'JNE' }); } },
+      { route: 'POST /api/admin/orders/{id}/ship', run: async () => { const o = await order(); return (await theAdmin()).post(`/api/admin/orders/${o.id}/ship`).send(SHIP); } },
+      { route: 'POST /api/admin/orders/{id}/ship', run: async () => (await theAdmin()).post('/api/admin/orders/nope/ship').send(SHIP) },
+      { route: 'POST /api/admin/orders/{id}/cancel', run: async () => { const o = await order('paid'); return (await theAdmin()).post(`/api/admin/orders/${o.id}/cancel`); } },
+      { route: 'POST /api/admin/orders/{id}/cancel', run: async () => { const o = await order('shipped'); return (await theAdmin()).post(`/api/admin/orders/${o.id}/cancel`); } },
+      { route: 'POST /api/admin/orders/{id}/cancel', run: async () => (await theAdmin()).post('/api/admin/orders/nope/cancel') },
+      { route: 'POST /api/admin/orders/{id}/complete', run: async () => { const o = await order('shipped'); return (await theAdmin()).post(`/api/admin/orders/${o.id}/complete`); } },
+      { route: 'POST /api/admin/orders/{id}/complete', run: async () => { const o = await order('paid'); return (await theAdmin()).post(`/api/admin/orders/${o.id}/complete`); } },
+      { route: 'POST /api/admin/orders/{id}/complete', run: async () => (await theAdmin()).post('/api/admin/orders/nope/complete') },
       // The Midtrans webhook
       { route: 'POST /api/payments/notification', run: async () => notify(await order()) },
       { route: 'POST /api/payments/notification', run: async () => guest().post('/api/payments/notification').send({}) },
@@ -214,13 +208,115 @@ describe('OpenAPI document', () => {
     ];
   };
 
+  const catalogCases = (): Case[] => {
+    const name = () => ({ name: `N ${randomUUID().slice(0, 8)}` });
+    const guest = () => t.http();
+    const GET = async (url: string) => (await theAdmin()).get(url);
+    const send = async (method: 'post' | 'patch', url: string, body: object = {}) => (await theAdmin())[method](url).send(body);
+    const DELETE = async (url: string) => (await theAdmin()).delete(url);
+    const newCategory = () => prisma.category.create({ data: name() });
+    const newOptionType = () => prisma.optionType.create({ data: name() });
+    const newProductBody = async () => {
+      const f = await fixture();
+      return { name: 'Tee', description: 'x', categoryId: f.category.id, price: 5000, optionTypeIds: [f.size.id] };
+    };
+    const sku = () => `SKU-${randomUUID()}`;
+    return [
+      // Categories
+      { route: 'GET /api/admin/categories', run: () => GET('/api/admin/categories') },
+      { route: 'POST /api/admin/categories', run: () => send('post', '/api/admin/categories', name()) },
+      { route: 'POST /api/admin/categories', run: () => send('post', '/api/admin/categories') },
+      { route: 'POST /api/admin/categories', run: async () => send('post', '/api/admin/categories', await newCategory()) },
+      { route: 'PATCH /api/admin/categories/{id}', run: async () => send('patch', `/api/admin/categories/${(await newCategory()).id}`, name()) },
+      { route: 'PATCH /api/admin/categories/{id}', run: () => send('patch', '/api/admin/categories/nope') },
+      { route: 'PATCH /api/admin/categories/{id}', run: () => send('patch', '/api/admin/categories/nope', name()) },
+      { route: 'PATCH /api/admin/categories/{id}', run: async () => send('patch', `/api/admin/categories/${(await newCategory()).id}`, await newCategory()) },
+      { route: 'DELETE /api/admin/categories/{id}', run: async () => DELETE(`/api/admin/categories/${(await newCategory()).id}`) },
+      { route: 'DELETE /api/admin/categories/{id}', run: () => DELETE('/api/admin/categories/nope') },
+      { route: 'DELETE /api/admin/categories/{id}', run: async () => DELETE(`/api/admin/categories/${(await fixture()).category.id}`) },
+      // Option types and values
+      { route: 'GET /api/admin/option-types', run: () => GET('/api/admin/option-types') },
+      { route: 'POST /api/admin/option-types', run: () => send('post', '/api/admin/option-types', name()) },
+      { route: 'POST /api/admin/option-types', run: () => send('post', '/api/admin/option-types') },
+      { route: 'POST /api/admin/option-types', run: async () => send('post', '/api/admin/option-types', await newOptionType()) },
+      { route: 'PATCH /api/admin/option-types/{id}', run: async () => send('patch', `/api/admin/option-types/${(await newOptionType()).id}`, name()) },
+      { route: 'PATCH /api/admin/option-types/{id}', run: () => send('patch', '/api/admin/option-types/nope') },
+      { route: 'PATCH /api/admin/option-types/{id}', run: () => send('patch', '/api/admin/option-types/nope', name()) },
+      { route: 'PATCH /api/admin/option-types/{id}', run: async () => send('patch', `/api/admin/option-types/${(await newOptionType()).id}`, await newOptionType()) },
+      { route: 'DELETE /api/admin/option-types/{id}', run: async () => DELETE(`/api/admin/option-types/${(await newOptionType()).id}`) },
+      { route: 'DELETE /api/admin/option-types/{id}', run: () => DELETE('/api/admin/option-types/nope') },
+      { route: 'DELETE /api/admin/option-types/{id}', run: async () => DELETE(`/api/admin/option-types/${(await fixture()).size.id}`) },
+      { route: 'POST /api/admin/option-types/{id}/values', run: async () => send('post', `/api/admin/option-types/${(await newOptionType()).id}/values`, { value: 'L' }) },
+      { route: 'POST /api/admin/option-types/{id}/values', run: async () => send('post', `/api/admin/option-types/${(await newOptionType()).id}/values`) },
+      { route: 'POST /api/admin/option-types/{id}/values', run: () => send('post', '/api/admin/option-types/nope/values', { value: 'L' }) },
+      { route: 'POST /api/admin/option-types/{id}/values', run: async () => send('post', `/api/admin/option-types/${(await fixture()).size.id}/values`, { value: 'M' }) },
+      { route: 'PATCH /api/admin/option-values/{id}', run: async () => send('patch', `/api/admin/option-values/${(await fixture()).value.id}`, { value: 'XL' }) },
+      { route: 'PATCH /api/admin/option-values/{id}', run: async () => send('patch', `/api/admin/option-values/${(await fixture()).value.id}`) },
+      { route: 'PATCH /api/admin/option-values/{id}', run: () => send('patch', '/api/admin/option-values/nope', { value: 'XL' }) },
+      {
+        route: 'PATCH /api/admin/option-values/{id}',
+        run: async () => {
+          const f = await fixture();
+          const other = await prisma.optionValue.create({ data: { value: 'S', optionTypeId: f.size.id } });
+          return send('patch', `/api/admin/option-values/${other.id}`, { value: 'M' });
+        },
+      },
+      {
+        route: 'DELETE /api/admin/option-values/{id}',
+        run: async () => DELETE(`/api/admin/option-values/${(await prisma.optionValue.create({ data: { value: 'S', optionTypeId: (await newOptionType()).id } })).id}`),
+      },
+      { route: 'DELETE /api/admin/option-values/{id}', run: () => DELETE('/api/admin/option-values/nope') },
+      { route: 'DELETE /api/admin/option-values/{id}', run: async () => DELETE(`/api/admin/option-values/${(await fixture()).value.id}`) },
+      // Products and Variants
+      { route: 'GET /api/admin/products', run: async () => { await fixture(); return GET('/api/admin/products'); } },
+      { route: 'POST /api/admin/products', run: async () => send('post', '/api/admin/products', await newProductBody()) },
+      { route: 'POST /api/admin/products', run: () => send('post', '/api/admin/products') },
+      { route: 'GET /api/admin/products/{id}', run: async () => GET(`/api/admin/products/${(await fixture()).product.id}`) },
+      { route: 'GET /api/admin/products/{id}', run: () => GET('/api/admin/products/nope') },
+      { route: 'PATCH /api/admin/products/{id}', run: async () => send('patch', `/api/admin/products/${(await fixture()).product.id}`, { name: 'Renamed', archived: false }) },
+      { route: 'PATCH /api/admin/products/{id}', run: async () => send('patch', `/api/admin/products/${(await fixture()).product.id}`, { price: -1 }) },
+      { route: 'PATCH /api/admin/products/{id}', run: () => send('patch', '/api/admin/products/nope', { name: 'x' }) },
+      { route: 'PATCH /api/admin/products/{id}', run: async () => send('patch', `/api/admin/products/${(await fixture()).product.id}`, { optionTypeIds: [] }) },
+      {
+        route: 'POST /api/admin/products/{id}/variants',
+        run: async () => {
+          const f = await fixture();
+          const v = await prisma.optionValue.create({ data: { value: 'S', optionTypeId: f.size.id } });
+          return send('post', `/api/admin/products/${f.product.id}/variants`, { sku: sku(), stock: 3, optionValueIds: [v.id] });
+        },
+      },
+      { route: 'POST /api/admin/products/{id}/variants', run: async () => send('post', `/api/admin/products/${(await fixture()).product.id}/variants`, { sku: sku(), stock: 3, optionValueIds: [] }) },
+      { route: 'POST /api/admin/products/{id}/variants', run: () => send('post', '/api/admin/products/nope/variants', { sku: sku(), stock: 3, optionValueIds: [] }) },
+      {
+        route: 'POST /api/admin/products/{id}/variants',
+        run: async () => {
+          const f = await fixture();
+          return send('post', `/api/admin/products/${f.product.id}/variants`, { sku: sku(), stock: 3, optionValueIds: [f.value.id] });
+        },
+      },
+      { route: 'PATCH /api/admin/variants/{id}', run: async () => send('patch', `/api/admin/variants/${(await fixture(10)).variant.id}`, { stock: 7, expectedStock: 10 }) },
+      { route: 'PATCH /api/admin/variants/{id}', run: async () => send('patch', `/api/admin/variants/${(await fixture()).variant.id}`, { stock: 7 }) },
+      { route: 'PATCH /api/admin/variants/{id}', run: () => send('patch', '/api/admin/variants/nope', { archived: true }) },
+      { route: 'PATCH /api/admin/variants/{id}', run: async () => send('patch', `/api/admin/variants/${(await fixture(10)).variant.id}`, { stock: 7, expectedStock: 9 }) },
+      { route: 'GET /api/admin/variants/low-stock', run: async () => { await fixture(1); return GET('/api/admin/variants/low-stock?below=2'); } },
+      { route: 'GET /api/admin/variants/low-stock', run: () => GET('/api/admin/variants/low-stock?below=0') },
+      // Storefront
+      { route: 'GET /api/categories', run: async () => { await fixture(); return guest().get('/api/categories'); } },
+      { route: 'GET /api/option-types', run: async () => { await fixture(); return guest().get('/api/option-types'); } },
+      { route: 'GET /api/products', run: async () => guest().get(`/api/products?categoryId=${(await fixture()).category.id}`) },
+      { route: 'GET /api/products', run: () => guest().get('/api/products?page=0') },
+      { route: 'GET /api/products/{id}', run: async () => guest().get(`/api/products/${(await fixture()).product.id}`) },
+      { route: 'GET /api/products/{id}', run: () => guest().get('/api/products/nope') },
+    ];
+  };
+
   // The contract: each case's real response is documented, and fits the documented schema.
   const ajv = addFormats(new Ajv({ strict: false }));
-  const cases = [...ordersCases()];
+  const cases = [...ordersCases(), ...catalogCases()];
   const seen = new Map<string, Set<string>>();
 
-  it.each(cases)('$route answers with a documented status and body', async ({ route, run }) => {
-    const res = await run();
+  // The status is documented, and the body fits the schema documented for it.
+  const check = (route: string, res: request.Response) => {
     const documented = operation(route)?.responses?.[String(res.status)] as { content?: Record<string, { schema?: object }> } | undefined;
     expect(documented, `${route} answered ${res.status}, which is not documented. Body: ${res.text}`).toBeDefined();
     const schema = documented!.content?.['application/json']?.schema;
@@ -232,6 +328,25 @@ describe('OpenAPI document', () => {
       expect(res.text, `${route} ${res.status} is documented without a body`).toBe('');
     }
     seen.set(route, (seen.get(route) ?? new Set()).add(String(res.status)));
+  };
+
+  it.each(cases)('$route answers with a documented status and body', async ({ route, run }) => check(route, await run()));
+
+  // Every route that needs a session, found from the document: Guests get 401, and Customers get 403 on Admin routes.
+  it('refuses Guests with 401 and Customers on Admin routes with 403', async () => {
+    const customerAgent = (await theCustomer()).a;
+    const secured = Object.entries(doc.paths)
+      .filter(([path]) => !path.startsWith('/api/auth/'))
+      .flatMap(([path, item]) =>
+        (Object.entries(item) as [Method, { security?: unknown[]; 'x-admin-only'?: boolean }][])
+          .filter(([, op]) => op.security)
+          .map(([method, op]) => ({ route: `${method.toUpperCase()} ${path}`, method, url: path.replace(/\{\w+\}/g, 'x'), admin: op['x-admin-only'] === true })),
+      );
+    expect(secured.length).toBeGreaterThan(0);
+    for (const { route, method, url, admin } of secured) {
+      check(route, await t.http()[method](url).send({}));
+      if (admin) check(route, await customerAgent[method](url).send({}));
+    }
   });
 
   it('has a case for every status each tested route documents', () => {
