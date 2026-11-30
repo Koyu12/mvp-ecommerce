@@ -332,9 +332,42 @@ describe('OpenAPI document', () => {
     ];
   };
 
+  const cartCases = (): Case[] => {
+    const me = async () => (await theCustomer()).a;
+    // The Customer's Cart with one fresh Variant in it.
+    const stocked = async () => {
+      const v = await variant();
+      await (await me()).post('/api/cart/items').send({ variantId: v.id, quantity: 1 }).expect(200);
+      return v.id;
+    };
+    return [
+      // Cart
+      { route: 'GET /api/cart', run: async () => { await stocked(); return (await me()).get('/api/cart'); } },
+      { route: 'POST /api/cart/items', run: async () => (await me()).post('/api/cart/items').send({ variantId: (await variant()).id, quantity: 2 }) },
+      { route: 'POST /api/cart/items', run: async () => (await me()).post('/api/cart/items').send({}) },
+      { route: 'POST /api/cart/items', run: async () => (await me()).post('/api/cart/items').send({ variantId: 'nope', quantity: 1 }) },
+      { route: 'PUT /api/cart/items/{variantId}', run: async () => (await me()).put(`/api/cart/items/${await stocked()}`).send({ quantity: 3 }) },
+      { route: 'PUT /api/cart/items/{variantId}', run: async () => (await me()).put(`/api/cart/items/${await stocked()}`).send({ quantity: 0 }) },
+      { route: 'PUT /api/cart/items/{variantId}', run: async () => (await me()).put('/api/cart/items/nope').send({ quantity: 1 }) },
+      { route: 'DELETE /api/cart/items/{variantId}', run: async () => (await me()).delete(`/api/cart/items/${await stocked()}`) },
+      { route: 'DELETE /api/cart/items/{variantId}', run: async () => (await me()).delete('/api/cart/items/nope') },
+      // Store settings
+      { route: 'GET /api/admin/settings', run: async () => (await theAdmin()).get('/api/admin/settings') },
+      // Writes back the current fee, so other test files see the Store as they expect.
+      {
+        route: 'PUT /api/admin/settings',
+        run: async () => {
+          const { shippingFee } = await prisma.storeSettings.findUniqueOrThrow({ where: { id: 1 } });
+          return (await theAdmin()).put('/api/admin/settings').send({ shippingFee });
+        },
+      },
+      { route: 'PUT /api/admin/settings', run: async () => (await theAdmin()).put('/api/admin/settings').send({ shippingFee: -1 }) },
+    ];
+  };
+
   // The contract: each case's real response is documented, and fits the documented schema.
   const ajv = addFormats(new Ajv({ strict: false }));
-  const cases = [...ordersCases(), ...catalogCases(), ...accountCases()];
+  const cases = [...ordersCases(), ...catalogCases(), ...accountCases(), ...cartCases()];
   const seen = new Map<string, Set<string>>();
 
   // The status is documented, and the body fits the schema documented for it.

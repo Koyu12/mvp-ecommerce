@@ -62,7 +62,8 @@ export const LOW_STOCK = 5;
 export const LowStockQuery = z.object({ below: z.coerce.number().pipe(z.int().min(1).max(1_000_000)).default(LOW_STOCK) });
 
 // low_stock: at or below LOW_STOCK, or fewer left than the quantity wanted.
-export type StockState = 'in_stock' | 'low_stock' | 'out_of_stock';
+export const StockState = z.enum(['in_stock', 'low_stock', 'out_of_stock']);
+export type StockState = z.infer<typeof StockState>;
 export const stockState = (stock: number, quantity = 0): StockState =>
   stock === 0 ? 'out_of_stock' : stock <= LOW_STOCK || stock < quantity ? 'low_stock' : 'in_stock';
 
