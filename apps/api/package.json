@@ -9,6 +9,7 @@
     "start": "node dist/main.js",
     "seed": "node --env-file-if-exists=.env dist/auth/seed.js",
     "seed:e2e": "node --env-file-if-exists=.env test/e2e-seed.mts",
+    "seed:demo": "node --env-file-if-exists=.env test/demo-seed.mts",
     "typecheck": "tsc --noEmit",
     "test": "vitest run"
   },
