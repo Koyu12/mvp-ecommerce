@@ -10,6 +10,7 @@
   },
   "dependencies": {
     "@mvp/shared": "workspace:*",
+    "@tabler/icons-webfont": "3.19.0",
     "better-auth": "^1.7.28",
     "next": "^16.4.6",
     "react": "^19.3.1",

@@ -10,14 +10,7 @@ export function AdminLink() {
   if (!isAdmin(session.data?.user)) return null;
   return (
     <>
-      {' · '}
-      <Link href="/admin">Dashboard</Link>
-      {' · '}
-      <Link href="/admin/products">Products</Link>
-      {' · '}
-      <Link href="/admin/users">Users</Link>
-      {' · '}
-      <Link href="/admin/settings">Settings</Link>
+      <Link href="/admin">Admin</Link> ·{' '}
     </>
   );
 }
