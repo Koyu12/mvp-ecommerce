@@ -30,7 +30,7 @@
   .tile-label { position: relative; z-index: 1; display: inline-flex; align-items: center; gap: var(--space-xs); background: var(--color-white); color: var(--text-primary); border-radius: var(--radius-pill); padding: var(--space-xs) var(--space-md); font-size: var(--text-small); font-weight: var(--weight-medium); }
   /* PLACEHOLDER: no photos yet. Slots with white text on them keep the design's dark fallback colour; Mist would make the text unreadable. */
   .t-a { grid-area: a; background-color: var(--color-ink); }
-  .t-b { grid-area: b; background-color: var(--color-stone); }
+  .t-b { grid-area: b; background-color: var(--color-ink); }
   .t-c { grid-area: c; background-color: var(--color-ink); }
   .tile-sub { position: relative; z-index: 1; font-size: var(--text-caption); color: var(--color-white); opacity: 0.85; }
   .feat { grid-area: feat; min-height: 480px; background-color: var(--color-ink); flex-direction: column; justify-content: space-between; align-items: center; text-align: center; padding: var(--space-xl) var(--space-lg); }
