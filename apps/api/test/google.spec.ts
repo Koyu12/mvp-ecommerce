@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { PrismaService } from '../src/infra/prisma.service';
 import { FakeGoogle, GoogleProfile } from './fakes';
 import { createTestApp, TestApp } from './test-app';
 
@@ -97,5 +98,28 @@ describe('Google sign-in', () => {
     // Now that the email is verified the attacker's password would let them in; it must be gone.
     const login = await attacker.post('/sign-in/email', { email, password: PASSWORD });
     expect(login.status).toBe(401);
+  });
+
+  it("still kills a pre-registered password when a Guest signs in with Google, and moves the Guest's Cart", async () => {
+    const attacker = client();
+    const email = newEmail();
+    const preRegistered = (await signUp(attacker, email)).body.user;
+    const prisma = t.app.get(PrismaService);
+    const category = await prisma.category.create({ data: { name: `Cat ${randomUUID()}`, slug: randomUUID() } });
+    const product = await prisma.product.create({
+      data: { slug: randomUUID(), type: 'Tee', name: 'Tee', description: 'A tee', categoryId: category.id, price: 1000, variants: { create: { sku: randomUUID(), stock: 1 } } },
+      include: { variants: true },
+    });
+    const guest = client();
+    const anonymous = (await guest.post('/sign-in/anonymous', {}).expect(200)).body.user;
+    await prisma.cartItem.create({ data: { userId: anonymous.id, variantId: product.variants[0]!.id, quantity: 1, addedPrice: 1000 } });
+
+    const user = await signInWithGoogle(guest, { sub: randomUUID(), email });
+
+    expect(user).toMatchObject({ id: preRegistered.id, emailVerified: true });
+    expect(user.isAnonymous).toBe(false);
+    expect((await attacker.post('/sign-in/email', { email, password: PASSWORD })).status).toBe(401);
+    expect(await prisma.user.findUnique({ where: { id: anonymous.id } })).toBeNull();
+    expect(await prisma.cartItem.findMany({ where: { userId: preRegistered.id }, select: { quantity: true } })).toEqual([{ quantity: 1 }]);
   });
 });

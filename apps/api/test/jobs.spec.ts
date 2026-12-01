@@ -189,6 +189,8 @@ describe('Shipped Order auto-complete', () => {
         number: `ORD-${randomUUID()}`,
         userId: user.id,
         idempotencyKey: randomUUID(),
+        contactEmail: user.email,
+        contactPhone: '0812',
         status,
         subtotal: 100_000,
         shippingFee: 0,

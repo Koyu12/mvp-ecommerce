@@ -10,10 +10,11 @@ import { AdminOrdersController } from './admin-orders.controller';
 import { OrdersController } from './orders.controller';
 import { OrdersService } from './orders.service';
 import { PaymentNotificationController } from './payment-notification.controller';
+import { TrackOrderController } from './track-order.controller';
 
 @Module({
   imports: [AuthModule, AccountModule, CartModule, CatalogModule, EmailModule, PaymentsModule, SettingsModule],
-  controllers: [OrdersController, AdminOrdersController, PaymentNotificationController],
+  controllers: [OrdersController, TrackOrderController, AdminOrdersController, PaymentNotificationController],
   providers: [OrdersService],
   exports: [OrdersService],
 })

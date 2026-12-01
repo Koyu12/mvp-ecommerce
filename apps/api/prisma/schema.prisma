@@ -21,6 +21,8 @@ model User {
   image         String?
   role          Role      @default(customer)
   phone         String?
+  // A Guest's anonymous user (ADR 0005): a session to keep a Cart and buy with. Never an Admin.
+  isAnonymous   Boolean   @default(false)
   banned        Boolean?  @default(false)
   banReason     String?
   banExpires    DateTime?
@@ -248,6 +250,9 @@ model Order {
   user           User        @relation(fields: [userId], references: [id], onDelete: Restrict)
   // The client's Idempotency-Key: a repeated checkout with the same key returns this Order.
   idempotencyKey String
+  // Who to email about the Order and who may track it: given at checkout, else the account's email and phone.
+  contactEmail   String
+  contactPhone   String
   status         OrderStatus @default(pending_payment)
   subtotal       Int
   shippingFee    Int

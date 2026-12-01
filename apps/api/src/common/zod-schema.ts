@@ -19,9 +19,10 @@ const ERROR_BODY: SchemaObject = {
 const ERROR_TEXT: Record<number, string> = {
   400: 'Bad request: the body, query or a header failed validation',
   401: 'No valid session',
-  403: 'Signed in, but not an Admin',
+  403: 'Signed in, but not allowed: not an Admin, or a Guest where an account is needed',
   404: 'Not found',
   409: 'The resource is in a state that refuses this',
+  429: 'Too many requests from this client; wait and retry',
   502: 'The payment gateway failed; retry',
 };
 

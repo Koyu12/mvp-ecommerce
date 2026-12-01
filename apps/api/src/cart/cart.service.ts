@@ -89,6 +89,17 @@ export class CartService {
     await tx.cartItem.deleteMany({ where: { userId, variantId: { in: variantIds } } });
   }
 
+  // For a Guest signing in, in its transaction: merges the Guest's Cart into the account's. The same Variant adds up,
+  // capped like add(); the account keeps its own added price for it.
+  async moveAll(tx: Prisma.TransactionClient, fromUserId: string, toUserId: string): Promise<void> {
+    await tx.$executeRaw`
+      INSERT INTO cart_item ("userId", "variantId", quantity, "addedPrice", "createdAt", "updatedAt")
+      SELECT ${toUserId}, "variantId", quantity, "addedPrice", "createdAt", now() FROM cart_item WHERE "userId" = ${fromUserId}
+      ON CONFLICT ("userId", "variantId") DO UPDATE
+      SET quantity = LEAST(cart_item.quantity + EXCLUDED.quantity, ${MAX_CART_QUANTITY}), "updatedAt" = now()`;
+    await tx.cartItem.deleteMany({ where: { userId: fromUserId } });
+  }
+
   // Adds to the quantity already in the Cart. The price seen is recorded only when the item is first added,
   // so a later price change stays flagged.
   async add(userId: string, { variantId, quantity }: CartItemInput): Promise<Cart> {

@@ -7,7 +7,7 @@ import { parseBody } from '../common/parse-body';
 import { ApiErrors, ApiSession, zodSchema } from '../common/zod-schema';
 import { OrdersService } from './orders.service';
 
-// Checkout and the signed-in Customer's own Orders.
+// Checkout and the session's own Orders: a Customer's, or a Guest's through their anonymous session (ADR 0005).
 @ApiTags('Orders')
 @ApiSession()
 @Controller('orders')
@@ -15,7 +15,7 @@ import { OrdersService } from './orders.service';
 export class OrdersController {
   constructor(private readonly orders: OrdersService) {}
 
-  @ApiOperation({ summary: 'Check out the whole Cart as one pending_payment Order and start its payment. Idempotent per Customer and Idempotency-Key.' })
+  @ApiOperation({ summary: 'Check out the whole Cart as one pending_payment Order and start its payment. Ships to a saved Address or one typed in; a Guest types it in and gives a contact email and phone. Idempotent per user and Idempotency-Key.' })
   @ApiHeader({ name: 'Idempotency-Key', required: true, schema: zodSchema(IdempotencyKey, 'input') })
   @ApiBody({ schema: zodSchema(CheckoutInput, 'input') })
   @ApiCreatedResponse({ description: 'The Order; a repeat with the same key returns the first Order', schema: zodSchema(Order) })
@@ -58,7 +58,7 @@ export class OrdersController {
   @Post(':id/pay')
   @HttpCode(200)
   pay(@CurrentUser() user: SessionUser, @Param('id') id: string): Promise<Order> {
-    return this.orders.pay(user, id);
+    return this.orders.pay(user.id, id);
   }
 
   @ApiOperation({ summary: 'Confirm a shipped Order arrived. A repeat returns the completed Order' })

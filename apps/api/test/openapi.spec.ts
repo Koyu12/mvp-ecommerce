@@ -151,6 +151,12 @@ describe('OpenAPI document', () => {
     let value: Promise<T> | undefined;
     return () => (value ??= make());
   };
+  // A Guest: an anonymous session (ADR 0005).
+  const guestSession = async () => {
+    const a = request.agent(t.app.getHttpServer());
+    await a.post('/api/auth/sign-in/anonymous').set('Origin', ORIGIN).set('X-Forwarded-For', ip()).expect(200);
+    return a;
+  };
   const theAdmin = once(admin);
   const theCustomer = once(customer);
 
@@ -173,6 +179,19 @@ describe('OpenAPI document', () => {
       { route: 'POST /api/orders', run: async () => { const c = await customer(); return c.a.post('/api/orders').set('Idempotency-Key', randomUUID()).send({ addressId: 'nope', paymentMethod: 'qris' }); } },
       { route: 'POST /api/orders', run: async () => { const c = await customer(); const v = await variant(1); await c.a.post('/api/cart/items').send({ variantId: v.id, quantity: 1 }); await prisma.variant.update({ where: { id: v.id }, data: { stock: 0 } }); return c.a.post('/api/orders').set('Idempotency-Key', randomUUID()).send({ addressId: c.address.id, paymentMethod: 'qris' }); } },
       { route: 'POST /api/orders', run: async () => { const c = await customer(); const v = await variant(); await c.a.post('/api/cart/items').send({ variantId: v.id, quantity: 1 }); t.payments.failNext = 1; return c.a.post('/api/orders').set('Idempotency-Key', randomUUID()).send({ addressId: c.address.id, paymentMethod: 'qris' }); } },
+      { route: 'POST /api/orders', run: async () => { const g = await guestSession(); const v = await variant(); await g.post('/api/cart/items').send({ variantId: v.id, quantity: 1 }); return g.post('/api/orders').set('Idempotency-Key', randomUUID()).send({ address: ADDRESS, email: 'guest@example.com', phone: '0812', paymentMethod: 'va' }); } },
+      // Track order
+      { route: 'POST /api/orders/track', run: async () => { const o = await order(); return guest().post('/api/orders/track').set('X-Forwarded-For', ip()).send({ number: o.number, contact: '0812' }); } },
+      { route: 'POST /api/orders/track', run: () => guest().post('/api/orders/track').set('X-Forwarded-For', ip()).send({ number: 'RK-000000-0000' }) },
+      { route: 'POST /api/orders/track', run: () => guest().post('/api/orders/track').set('X-Forwarded-For', ip()).send({ number: 'RK-000000-0000', contact: '0812' }) },
+      {
+        route: 'POST /api/orders/track',
+        run: async () => {
+          const from = ip();
+          for (let i = 0; i < 10; i++) await guest().post('/api/orders/track').set('X-Forwarded-For', from).send({ number: `RK-${i}`, contact: '0812' });
+          return guest().post('/api/orders/track').set('X-Forwarded-For', from).send({ number: 'RK-x', contact: '0812' });
+        },
+      },
       // The Customer's Orders
       { route: 'GET /api/orders', run: async () => (await order()).a.get('/api/orders') },
       { route: 'GET /api/orders/{id}', run: async () => { const o = await order('shipped'); return o.a.get(`/api/orders/${o.id}`); } },
@@ -323,6 +342,7 @@ describe('OpenAPI document', () => {
       { route: 'GET /api/addresses', run: async () => (await me()).get('/api/addresses') },
       { route: 'POST /api/addresses', run: async () => (await me()).post('/api/addresses').send(ADDRESS) },
       { route: 'POST /api/addresses', run: async () => (await me()).post('/api/addresses').send({}) },
+      { route: 'POST /api/addresses', run: async () => (await guestSession()).post('/api/addresses').send(ADDRESS) },
       { route: 'GET /api/addresses/{id}', run: async () => (await me()).get(`/api/addresses/${await newAddress()}`) },
       { route: 'GET /api/addresses/{id}', run: async () => (await me()).get('/api/addresses/nope') },
       { route: 'PATCH /api/addresses/{id}', run: async () => (await me()).patch(`/api/addresses/${await newAddress()}`).send({ city: 'Bandung', line2: '' }) },

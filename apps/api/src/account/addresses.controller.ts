@@ -1,4 +1,4 @@
-import { Body, Controller, Delete, Get, HttpCode, Param, Patch, Post, UseGuards } from '@nestjs/common';
+import { Body, Controller, Delete, ForbiddenException, Get, HttpCode, Param, Patch, Post, UseGuards } from '@nestjs/common';
 import { ApiBody, ApiCreatedResponse, ApiNoContentResponse, ApiOkResponse, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { z } from 'zod';
 import { Address, AddressInput, AddressUpdate } from '@mvp/shared';
@@ -22,12 +22,13 @@ export class AddressesController {
     return this.addresses.list(user.id);
   }
 
-  @ApiOperation({ summary: 'Save an Address' })
+  @ApiOperation({ summary: 'Save an Address. A Guest cannot: they type the Address in at checkout' })
   @ApiBody({ schema: zodSchema(AddressInput, 'input') })
   @ApiCreatedResponse({ schema: zodSchema(Address) })
-  @ApiErrors(400)
+  @ApiErrors(400, 403)
   @Post()
   create(@CurrentUser() user: SessionUser, @Body() body: unknown): Promise<Address> {
+    if (user.isAnonymous) throw new ForbiddenException('Create an account to save Addresses');
     return this.addresses.create(user.id, parseBody(AddressInput, body));
   }
 
