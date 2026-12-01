@@ -157,6 +157,8 @@ describe('Checkout and Orders', () => {
     await vi.waitFor(() => {
       expect(c.mails()).toHaveLength(1);
       expect(String(c.mails()[0]!.subject)).toContain(order.number);
+      // A Customer's email links to their Order page.
+      expect(String(c.mails()[0]!.text)).toContain(`/pesanan/${order.id}`);
     }, { timeout: 15_000 });
   });
 
@@ -590,6 +592,8 @@ describe('Checkout and Orders', () => {
       expect(t.payments.requests.at(-1)?.customer).toMatchObject({ email: g.email, phone: PHONE });
       await vi.waitFor(() => expect(g.mails().map((m) => m.subject)).toEqual([`Order ${order.number} created`]), { timeout: 15_000 });
       expect(t.mailbox.sent.filter((m) => m.to === g.placeholder)).toEqual([]);
+      // A Guest cannot sign in to open an Order page, so their email links to Track order with the number filled in.
+      expect(String(g.mails()[0]!.text)).toContain(`/cek-pesanan?number=${order.number}`);
       await g.a.get('/api/orders').expect(200).expect((r) => expect(r.body.map((o: { id: string }) => o.id)).toEqual([order.id]));
     });
 
