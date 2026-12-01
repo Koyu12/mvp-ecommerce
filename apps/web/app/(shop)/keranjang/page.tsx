@@ -56,9 +56,15 @@ export default function CartPage() {
                       {line.image ? <img src={line.image} alt="" /> : 'foto'}
                     </Link>
                     <div className="info-col">
-                      <Link className="name" href={`/produk/${line.productSlug}`}>
-                        {line.productName}
-                      </Link>
+                      <div className="head">
+                        <Link className="name" href={`/produk/${line.productSlug}`}>
+                          {line.productName}
+                        </Link>
+                        <div className="price-col">
+                          <span className="line-price">{formatIdr(line.lineTotal)}</span>
+                          <span className="each">{formatIdr(line.unitPrice)} / pasang</span>
+                        </div>
+                      </div>
                       <div className="caption" style={{ fontSize: 'var(--text-small)' }}>
                         {[line.category.name, ...line.options.map((o) => (/^\d+$/.test(o) ? `EU ${o}` : o))].join(' · ')}
                       </div>
@@ -82,10 +88,6 @@ export default function CartPage() {
                           Hapus
                         </button>
                       </div>
-                    </div>
-                    <div className="price-col">
-                      <span className="line-price">{formatIdr(line.lineTotal)}</span>
-                      <span className="each">{formatIdr(line.unitPrice)} / pasang</span>
                     </div>
                   </div>
                 );

@@ -79,3 +79,9 @@
 @media (min-width: 1024px) {
   .pg-account .acc-nav button { border-bottom: 0; border-left: 2px solid transparent; padding-left: var(--space-md); margin: var(--space-lg) 0 0; }
 }
+
+/* At phone width all four tabs, "Keluar" included, must fit without scrolling. */
+@media (max-width: 1023px) {
+  .pg-account .acc-nav { gap: var(--space-md); justify-content: space-between; }
+  .pg-account .acc-nav a, .pg-account .acc-nav button { gap: 4px; }
+}

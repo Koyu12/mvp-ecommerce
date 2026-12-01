@@ -31,7 +31,7 @@ export function CatalogView({ slug, lines, title, description, sizes, types, fil
   const sidebar = useRef<HTMLElement>(null);
   const openButton = useRef<HTMLButtonElement>(null);
   const closeButton = useRef<HTMLButtonElement>(null);
-  const sheetMounted = useRef(false);
+  const wasOpen = useRef(false);
   const total = initial.total;
   const page = Math.ceil(items.length / PAGE);
 
@@ -57,8 +57,9 @@ export function CatalogView({ slug, lines, title, description, sizes, types, fil
 
   useEffect(() => {
     document.body.style.overflow = sheet ? 'hidden' : '';
-    if (sheetMounted.current) (sheet ? closeButton : openButton).current?.focus();
-    sheetMounted.current = true;
+    // Focus moves only when the sheet opens or closes, not on first render.
+    if (sheet !== wasOpen.current) (sheet ? closeButton : openButton).current?.focus();
+    wasOpen.current = sheet;
     const onKey = (e: KeyboardEvent) => e.key === 'Escape' && setSheet(false);
     document.addEventListener('keydown', onKey);
     return () => document.removeEventListener('keydown', onKey);

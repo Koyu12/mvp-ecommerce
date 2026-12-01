@@ -248,3 +248,6 @@
 
   /* the drawer's rows stack from the top instead of stretching over the full height */
   .cart .drawer { align-content: start; }
+
+  /* on phones the toast would sit over the Cart drawer's totals, so it goes to the top, over the scrim */
+  @media (max-width: 1023px) { .toast-wrap { bottom: auto; top: var(--space-md); } }
