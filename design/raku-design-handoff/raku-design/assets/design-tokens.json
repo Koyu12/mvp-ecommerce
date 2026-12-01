@@ -1,0 +1,56 @@
+{
+  "brand": "raku",
+  "color": {
+    "white": { "$value": "#FFFFFF", "$type": "color" },
+    "mist": { "$value": "#F5F5F4", "$type": "color" },
+    "line": { "$value": "#E5E5E3", "$type": "color" },
+    "disabled": { "$value": "#B5B5B2", "$type": "color" },
+    "stone": { "$value": "#6B6B68", "$type": "color" },
+    "ink": { "$value": "#111111", "$type": "color" },
+    "ink-dark": { "$value": "#000000", "$type": "color" },
+    "error": { "$value": "#D92D20", "$type": "color" }
+  },
+  "semantic": {
+    "bg-page": { "$value": "{color.white}", "$type": "color" },
+    "bg-surface": { "$value": "{color.mist}", "$type": "color" },
+    "border": { "$value": "{color.line}", "$type": "color" },
+    "text-primary": { "$value": "{color.ink}", "$type": "color" },
+    "text-secondary": { "$value": "{color.stone}", "$type": "color" },
+    "text-disabled": { "$value": "{color.disabled}", "$type": "color" },
+    "accent": { "$value": "{color.ink}", "$type": "color" },
+    "success": { "$value": "{color.ink}", "$type": "color" },
+    "success-bg": { "$value": "{color.mist}", "$type": "color" },
+    "error": { "$value": "{color.error}", "$type": "color" },
+    "btn-primary-bg": { "$value": "{color.ink}", "$type": "color" },
+    "btn-primary-bg-hover": { "$value": "{color.ink-dark}", "$type": "color" },
+    "btn-primary-text": { "$value": "{color.white}", "$type": "color" }
+  },
+  "font": {
+    "heading": { "$value": "'DM Sans', system-ui, -apple-system, sans-serif", "$type": "fontFamily" },
+    "body": { "$value": "'DM Sans', system-ui, -apple-system, sans-serif", "$type": "fontFamily" }
+  },
+  "fontSize": {
+    "display": { "$value": "64px", "$type": "dimension" },
+    "h1": { "$value": "48px", "$type": "dimension" },
+    "h2": { "$value": "36px", "$type": "dimension" },
+    "h3": { "$value": "20px", "$type": "dimension" },
+    "body": { "$value": "16px", "$type": "dimension" },
+    "small": { "$value": "14px", "$type": "dimension" },
+    "caption": { "$value": "12px", "$type": "dimension" }
+  },
+  "space": {
+    "xs": { "$value": "4px", "$type": "dimension" },
+    "sm": { "$value": "8px", "$type": "dimension" },
+    "md": { "$value": "16px", "$type": "dimension" },
+    "lg": { "$value": "24px", "$type": "dimension" },
+    "xl": { "$value": "32px", "$type": "dimension" },
+    "2xl": { "$value": "48px", "$type": "dimension" },
+    "3xl": { "$value": "96px", "$type": "dimension" }
+  },
+  "radius": {
+    "pill": { "$value": "9999px", "$type": "dimension" },
+    "photo": { "$value": "10px", "$type": "dimension" },
+    "card": { "$value": "12px", "$type": "dimension" },
+    "input": { "$value": "8px", "$type": "dimension" }
+  }
+}

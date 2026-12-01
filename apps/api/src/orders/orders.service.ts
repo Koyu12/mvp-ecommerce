@@ -6,17 +6,23 @@ import {
   effectivePrice,
   formatOrderNumber,
   jakartaDayStart,
+  normaliseEmail,
+  normalisePhone,
   type Order,
+  type OrderCustomer,
   orderNumberDay,
   type OrderStatus,
   type OrderSummary,
   orderTotal,
+  payBefore,
   PAYMENT_WINDOW_MS,
   type ShipInput,
   type ShortItem,
+  type TrackOrderInput,
 } from '@mvp/shared';
 import { Prisma } from '@prisma/client';
 import { AddressesService } from '../account/addresses.service';
+import { ProfileService } from '../account/profile.service';
 import { UsersService } from '../auth/users.service';
 import { CartService } from '../cart/cart.service';
 import { StockService } from '../catalog/stock.service';
@@ -29,7 +35,14 @@ import type { MidtransNotification } from '../payments/notification.schema';
 import { PaymentGateway } from '../payments/payment-gateway';
 import { SettingsService } from '../settings/settings.service';
 
-const SUMMARY_FIELDS = { id: true, number: true, status: true, total: true, createdAt: true } satisfies Prisma.OrderSelect;
+const SUMMARY_FIELDS = {
+  id: true,
+  number: true,
+  status: true,
+  total: true,
+  createdAt: true,
+  items: { orderBy: { position: 'asc' }, select: { productName: true, options: true, quantity: true, image: true } },
+} satisfies Prisma.OrderSelect;
 const ORDER_FIELDS = {
   ...SUMMARY_FIELDS,
   subtotal: true,
@@ -38,23 +51,35 @@ const ORDER_FIELDS = {
   phone: true,
   line1: true,
   line2: true,
+  district: true,
   city: true,
   region: true,
   postalCode: true,
+  note: true,
+  contactEmail: true,
+  contactPhone: true,
   paymentUrl: true,
+  paymentMethod: true,
+  paidAt: true,
   courier: true,
   trackingNumber: true,
   shippedAt: true,
   items: {
     orderBy: { position: 'asc' },
-    select: { variantId: true, productName: true, sku: true, options: true, unitPrice: true, quantity: true, lineTotal: true },
+    select: { variantId: true, productName: true, sku: true, options: true, image: true, unitPrice: true, quantity: true, lineTotal: true },
   },
 } satisfies Prisma.OrderSelect;
 type OrderRow = Prisma.OrderGetPayload<{ select: typeof ORDER_FIELDS }>;
 
-const toSummary = ({ createdAt, ...o }: Prisma.OrderGetPayload<{ select: typeof SUMMARY_FIELDS }>): OrderSummary => ({
-  ...o,
-  createdAt: createdAt.toISOString(),
+// The summary of an Order row; a full row's items are a superset of the summary's, so it fits both.
+const toSummary = (o: Prisma.OrderGetPayload<{ select: typeof SUMMARY_FIELDS }>): OrderSummary => ({
+  id: o.id,
+  number: o.number,
+  status: o.status,
+  total: o.total,
+  createdAt: o.createdAt.toISOString(),
+  payBefore: o.status === 'pending_payment' ? payBefore(o.createdAt).toISOString() : null,
+  items: o.items.map(({ productName, options, quantity, image }) => ({ productName, options, quantity, image })),
 });
 const toOrder = ({
   id,
@@ -66,25 +91,35 @@ const toOrder = ({
   shippingFee,
   items,
   paymentUrl,
+  paymentMethod,
+  paidAt,
   courier,
   trackingNumber,
   shippedAt,
+  contactEmail,
+  contactPhone,
   ...address
 }: OrderRow): Order => ({
-  ...toSummary({ id, number, status, total, createdAt }),
+  ...toSummary({ id, number, status, total, createdAt, items }),
   subtotal,
   shippingFee,
   items,
   address,
+  contact: { email: contactEmail, phone: contactPhone },
   paymentUrl,
+  paymentMethod,
+  paidAt: paidAt?.toISOString() ?? null,
   shipment: courier && trackingNumber && shippedAt ? { courier, trackingNumber, shippedAt: shippedAt.toISOString() } : null,
 });
-const CUSTOMER_FIELDS = { user: { select: { name: true, email: true } } } satisfies Prisma.OrderSelect;
+const CUSTOMER_FIELDS = { user: { select: { name: true, email: true, isAnonymous: true } }, recipientName: true, contactEmail: true } satisfies Prisma.OrderSelect;
+// A Guest's account has a placeholder email and name, so their Order shows the recipient and the contact email.
+const toCustomer = ({ user, recipientName, contactEmail }: Prisma.OrderGetPayload<{ select: typeof CUSTOMER_FIELDS }>): OrderCustomer =>
+  user.isAnonymous ? { name: recipientName, email: contactEmail, guest: true } : { name: user.name, email: user.email, guest: false };
 const DAY_MS = 24 * 60 * 60 * 1000;
 // Final failures. In Snap `deny` alone isn't final (the Customer may try another method), but past the deadline it is.
 const FAILED = new Set(['expire', 'cancel', 'deny', 'failure']);
 
-// Checkout and a Customer's Orders. Every read is scoped to the Customer, so another Customer's Order answers 404.
+// Checkout and a Customer's or Guest's Orders. Every read is scoped to the session's user, so another's Order answers 404.
 @Injectable()
 export class OrdersService {
   private readonly logger = new Logger(OrdersService.name);
@@ -97,18 +132,20 @@ export class OrdersService {
     private readonly gateway: PaymentGateway,
     private readonly cart: CartService,
     private readonly addresses: AddressesService,
+    private readonly profiles: ProfileService,
     private readonly stock: StockService,
     private readonly users: UsersService,
   ) {}
 
   // Buys the Customer's whole Cart as one pending_payment Order and starts its payment. Idempotent per Customer and key:
   // a repeat, or a concurrent duplicate, returns the first Order and changes nothing, except starting a payment that failed.
-  async checkout(user: { id: string; email: string }, idempotencyKey: string, { addressId }: CheckoutInput): Promise<Order> {
+  async checkout(user: { id: string; email: string; isAnonymous?: boolean | null }, idempotencyKey: string, input: CheckoutInput): Promise<Order> {
     const existing = await this.findByKey(user.id, idempotencyKey);
-    if (existing) return this.withPayment(existing, user.email);
+    if (existing) return this.withPayment(existing);
+    const contact = await this.contact(user, input);
     let orderId: string;
     try {
-      orderId = await this.prisma.$transaction((tx) => this.place(tx, user.id, idempotencyKey, addressId), {
+      orderId = await this.prisma.$transaction((tx) => this.place(tx, user.id, idempotencyKey, input, contact), {
         // Concurrent checkouts queue on the same Variant rows, so give them room to wait their turn.
         maxWait: 10_000,
         timeout: 10_000,
@@ -117,36 +154,46 @@ export class OrdersService {
       // A concurrent request with the same key won: its Order fails our insert on the unique key,
       // or its reservation leaves our Stock short. Either way, answer with its Order.
       const winner = await this.findByKey(user.id, idempotencyKey);
-      if (winner) return this.withPayment(winner, user.email);
+      if (winner) return this.withPayment(winner);
       throw error;
     }
     const order = await this.get(user.id, orderId);
     // The email carries the payment link, so it waits for it. If the gateway failed, it goes out with the Order page link only.
-    const placed = await this.withPayment(order, user.email).catch(async (error: unknown) => {
-      await this.queueCreatedEmail(user.email, order);
+    const placed = await this.withPayment(order).catch(async (error: unknown) => {
+      await this.queueCreatedEmail(order);
       throw error;
     });
-    await this.queueCreatedEmail(user.email, placed);
+    await this.queueCreatedEmail(placed);
     return placed;
   }
 
-  // "Pay now": the Customer's pending Order with its payment page, starting the payment if checkout couldn't.
-  async pay(user: { id: string; email: string }, id: string): Promise<Order> {
-    const order = await this.get(user.id, id);
+  // The Order's contact. A Guest's account email is a placeholder, so a Guest must give both; a Customer defaults to
+  // their account email and profile phone. A null phone means the recipient's, taken in place().
+  private async contact(user: { id: string; email: string; isAnonymous?: boolean | null }, { email, phone }: CheckoutInput) {
+    if (user.isAnonymous && (!email || !phone)) throw new BadRequestException('email and phone: a Guest must give a contact email and phone');
+    return {
+      email: normaliseEmail(email ?? user.email),
+      phone: phone ?? (user.isAnonymous ? null : (await this.profiles.get(user.id)).phone),
+    };
+  }
+
+  // "Pay now": the user's pending Order with its payment page, starting the payment if checkout couldn't.
+  async pay(userId: string, id: string): Promise<Order> {
+    const order = await this.get(userId, id);
     const open = order.status === 'pending_payment' && this.clock.now().getTime() < Date.parse(order.createdAt) + PAYMENT_WINDOW_MS;
     if (!open) throw new ConflictException(`This Order can no longer be paid; it is ${order.status.replace('_', ' ')}`);
-    return this.withPayment(order, user.email);
+    return this.withPayment(order);
   }
 
   // A failed gateway call answers 502; retrying with the same key, or "Pay now", creates the payment then.
-  private async withPayment(order: Order, email: string): Promise<Order> {
+  private async withPayment(order: Order): Promise<Order> {
     if (order.status !== 'pending_payment' || order.paymentUrl) return order;
-    return { ...order, paymentUrl: await this.startPayment(order, email) };
+    return { ...order, paymentUrl: await this.startPayment(order) };
   }
 
   // Returns the Order's payment page URL, creating the Snap payment the first time. A second Snap payment for the
   // same order_id would invalidate the first, so the Order row stays locked while one request creates it.
-  private async startPayment(order: Order, email: string): Promise<string> {
+  private async startPayment(order: Order): Promise<string> {
     return this.prisma.$transaction(
       async (tx) => {
         const [row] = await tx.$queryRaw<[{ paymentUrl: string | null }]>`SELECT "paymentUrl" FROM "order" WHERE id = ${order.id} FOR UPDATE`;
@@ -160,7 +207,8 @@ export class OrdersService {
               ...order.items.map((i) => ({ id: i.sku, name: [i.productName, ...i.options].join(' '), price: i.unitPrice, quantity: i.quantity })),
               { id: 'SHIPPING', name: 'Shipping fee', price: order.shippingFee, quantity: 1 },
             ],
-            customer: { name: order.address.recipientName, email, phone: order.address.phone },
+            customer: { name: order.address.recipientName, email: order.contact.email, phone: order.contact.phone },
+            method: order.paymentMethod ?? undefined,
             startTime: new Date(order.createdAt),
             expiryMinutes: PAYMENT_WINDOW_MS / 60_000,
             finishUrl: `${webUrl()}/orders/${order.id}`,
@@ -204,14 +252,14 @@ export class OrdersService {
       orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
       select: { ...SUMMARY_FIELDS, ...CUSTOMER_FIELDS },
     });
-    return rows.map(({ user, ...o }) => ({ ...toSummary(o), customer: user }));
+    return rows.map((row) => ({ ...toSummary(row), customer: toCustomer(row) }));
   }
 
   async adminGet(id: string): Promise<AdminOrder> {
     const row = await this.prisma.order.findUnique({ where: { id }, select: { ...ORDER_FIELDS, ...CUSTOMER_FIELDS } });
     if (!row) throw new NotFoundException();
     const { user, ...order } = row;
-    return { ...toOrder(order), customer: user };
+    return { ...toOrder(order), customer: toCustomer({ ...order, user }) };
   }
 
   // paid -> shipped, once: the status-guarded update ships an Order a single time, so a repeat returns it unchanged.
@@ -224,7 +272,7 @@ export class OrdersService {
     if (!count) return order;
     await this.emails.enqueueAfterCommit(
       {
-        to: order.customer.email,
+        to: order.contact.email,
         subject: `Order ${order.number} shipped`,
         text: [
           `Your Order ${order.number} is on its way.`,
@@ -294,8 +342,16 @@ export class OrdersService {
   }
 
   // One transaction: reprice from the catalog, reserve Stock (ADR 0002), create the Order with its copies, clear the Cart.
-  private async place(tx: Prisma.TransactionClient, userId: string, idempotencyKey: string, addressId: string): Promise<string> {
-    const address = await this.addresses.getOwned(tx, userId, addressId);
+  private async place(
+    tx: Prisma.TransactionClient,
+    userId: string,
+    idempotencyKey: string,
+    { addressId, address: typed, paymentMethod }: CheckoutInput,
+    contact: { email: string; phone: string | null },
+  ): Promise<string> {
+    // Waits while a Guest's sign-in moves this Cart (adoptGuest), so the Cart is bought before it moves or not at all.
+    await tx.$executeRaw`SELECT 1 FROM "user" WHERE id = ${userId} FOR SHARE`;
+    const address = typed ?? (await this.addresses.getOwned(tx, userId, String(addressId)));
     if (!address) throw new NotFoundException('addressId: no such Address');
 
     const lines = await this.cart.checkoutLines(tx, userId);
@@ -328,6 +384,7 @@ export class OrdersService {
         productName: v.product.name,
         sku: v.sku,
         options: v.optionValues.map((o) => o.value),
+        image: v.image ?? v.product.images[0] ?? null,
         unitPrice,
         quantity,
         lineTotal: unitPrice * quantity,
@@ -350,6 +407,9 @@ export class OrdersService {
         shippingFee,
         total: orderTotal(items, shippingFee),
         ...address,
+        contactEmail: contact.email,
+        contactPhone: contact.phone ?? address.phone,
+        paymentMethod,
         createdAt: now,
         items: { create: items },
       },
@@ -417,15 +477,15 @@ export class OrdersService {
   private async markPaid(orderNumber: string, amount: number): Promise<void> {
     const [order] = await this.prisma.order.updateManyAndReturn({
       where: { number: orderNumber, status: 'pending_payment', total: amount },
-      data: { status: 'paid' },
-      select: { id: true, number: true, total: true, user: { select: { email: true } } },
+      data: { status: 'paid', paidAt: this.clock.now() },
+      select: { id: true, number: true, total: true, contactEmail: true },
     });
     if (!order) return this.refusedPayment(orderNumber, amount);
 
     const admins = await this.users.adminEmails();
     await this.emails.enqueueAfterCommit(
       {
-        to: order.user.email,
+        to: order.contactEmail,
         subject: `Payment received for Order ${order.number}`,
         text: `We received your payment of Rp${order.total} for Order ${order.number}. We will ship it soon.\nSee your Order: ${webUrl()}/orders/${order.id}`,
       },
@@ -483,7 +543,7 @@ export class OrdersService {
       const [order] = await tx.order.updateManyAndReturn({
         where: { id, userId, status: { in: from } },
         data: { status },
-        select: { id: true, number: true, user: { select: { email: true } } },
+        select: { id: true, number: true, contactEmail: true },
       });
       if (order) await this.releaseStock(tx, id);
       return order ?? null;
@@ -497,12 +557,12 @@ export class OrdersService {
     await this.stock.release(tx, items);
   }
 
-  private async queueEndedEmail(order: { id: string; number: string; user: { email: string } }, event: 'cancelled' | 'expired', text: string) {
-    await this.emails.enqueueAfterCommit({ to: order.user.email, subject: `Order ${order.number} ${event}`, text }, orderEmailJobId(order.id, event));
+  private async queueEndedEmail(order: { id: string; number: string; contactEmail: string }, event: 'cancelled' | 'expired', text: string) {
+    await this.emails.enqueueAfterCommit({ to: order.contactEmail, subject: `Order ${order.number} ${event}`, text }, orderEmailJobId(order.id, event));
   }
 
   // After commit. If Redis is down the Order stands and only this email is lost (accepted in the spec).
-  private async queueCreatedEmail(to: string, order: Order): Promise<void> {
+  private async queueCreatedEmail(order: Order): Promise<void> {
     // The Store's customers read WIB (UTC+7, no DST).
     const deadline = new Date(Date.parse(order.createdAt) + PAYMENT_WINDOW_MS + 7 * 3600_000).toISOString().slice(0, 16).replace('T', ' ');
     const lines = order.items.map((i) => `${i.quantity} x ${i.productName} (${[i.sku, ...i.options].join(', ')}): Rp${i.lineTotal}`);
@@ -515,6 +575,33 @@ export class OrdersService {
       `Please pay by ${deadline} WIB, or the Order expires.`,
       `See your Order: ${webUrl()}/orders/${order.id}`,
     ].join('\n');
-    await this.emails.enqueueAfterCommit({ to, subject: `Order ${order.number} created`, text }, orderEmailJobId(order.id, 'created'));
+    await this.emails.enqueueAfterCommit({ to: order.contact.email, subject: `Order ${order.number} created`, text }, orderEmailJobId(order.id, 'created'));
+  }
+
+  // Track order: the Order with this number whose contact email (any case) or phone (normalised) is `contact`.
+  // No such number and a wrong contact answer the same 404, so this can't tell which Order numbers exist.
+  async track({ number, contact }: TrackOrderInput): Promise<Order> {
+    const row = await this.prisma.order.findUnique({ where: { number }, select: ORDER_FIELDS });
+    const matches = contact.includes('@')
+      ? row?.contactEmail === normaliseEmail(contact)
+      : !!normalisePhone(contact) && normalisePhone(row?.contactPhone ?? '') === normalisePhone(contact);
+    if (!row || !matches) throw new NotFoundException();
+    return toOrder(row);
+  }
+
+  // A Guest signed in or up (ADR 0005): their Cart merges into the account and their Orders move to it, in one
+  // transaction. Locking the Guest's user row makes a checkout running at the same time finish first or find the Cart
+  // empty, and makes a repeat move nothing. An Order keeps its Idempotency-Key, so a checkout retried after sign-in
+  // finds it; only a key the account already used gets the Order id appended.
+  async adoptGuest(guestId: string, userId: string): Promise<void> {
+    await this.prisma.$transaction(async (tx) => {
+      await tx.$executeRaw`SELECT 1 FROM "user" WHERE id = ${guestId} FOR UPDATE`;
+      await this.cart.moveAll(tx, guestId, userId);
+      await tx.$executeRaw`
+        UPDATE "order" o SET "userId" = ${userId},
+          "idempotencyKey" = CASE WHEN EXISTS (SELECT 1 FROM "order" WHERE "userId" = ${userId} AND "idempotencyKey" = o."idempotencyKey")
+            THEN o."idempotencyKey" || ':' || o.id ELSE o."idempotencyKey" END
+        WHERE o."userId" = ${guestId}`;
+    });
   }
 }

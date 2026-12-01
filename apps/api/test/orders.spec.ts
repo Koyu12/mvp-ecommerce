@@ -1,11 +1,13 @@
 import { randomUUID } from 'node:crypto';
-import { formatOrderNumber, orderTotal, PAYMENT_WINDOW_MS } from '@mvp/shared';
+import { formatOrderNumber, MAX_CART_QUANTITY, orderTotal, PAYMENT_WINDOW_MS } from '@mvp/shared';
 import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { seedAdmin } from '../src/auth/seed';
 import { PrismaService } from '../src/infra/prisma.service';
 import { COMPLETION_WINDOW_MS, OrderCompletionProcessor } from '../src/jobs/order-completion.processor';
 import { OrderExpiryProcessor } from '../src/jobs/order-expiry.processor';
+import { OrdersService } from '../src/orders/orders.service';
+import { notificationSignature } from '../src/payments/midtrans';
 import { FakeGoogle } from './fakes';
 import { createTestApp, TestApp } from './test-app';
 
@@ -20,11 +22,11 @@ describe('Order total', () => {
 });
 
 describe('Order number', () => {
-  it('is ORD-YYYYMMDD-NNNN on the Jakarta date, padded to four digits', () => {
-    expect(formatOrderNumber(new Date('2026-11-25T03:00:00Z'), 1)).toBe('ORD-20261125-0001');
+  it('is RK-YYMMDD-NNNN on the Jakarta date, padded to four digits', () => {
+    expect(formatOrderNumber(new Date('2026-11-25T03:00:00Z'), 1)).toBe('RK-261125-0001');
     // 18:00 UTC is already the next day in Jakarta (UTC+7).
-    expect(formatOrderNumber(new Date('2026-11-25T18:00:00Z'), 42)).toBe('ORD-20261126-0042');
-    expect(formatOrderNumber(new Date('2026-11-25T03:00:00Z'), 12345)).toBe('ORD-20261125-12345');
+    expect(formatOrderNumber(new Date('2026-11-25T18:00:00Z'), 42)).toBe('RK-261126-0042');
+    expect(formatOrderNumber(new Date('2026-11-25T03:00:00Z'), 12345)).toBe('RK-261125-12345');
   });
 });
 
@@ -43,7 +45,16 @@ describe('Checkout and Orders', () => {
     vi.unstubAllGlobals();
   });
 
-  const ADDRESS = { recipientName: 'Ann', phone: '0812', line1: 'Jl. Merdeka 1', city: 'Jakarta', region: 'DKI Jakarta', postalCode: '10110' };
+  const ADDRESS = {
+    recipientName: 'Ann',
+    phone: '0812',
+    line1: 'Jl. Merdeka 1',
+    district: 'Menteng',
+    city: 'Jakarta',
+    region: 'DKI Jakarta',
+    postalCode: '10110',
+    note: 'Leave with the guard',
+  };
 
   // A verified, signed-in Customer with one saved Address.
   const customer = async () => {
@@ -56,7 +67,7 @@ describe('Checkout and Orders', () => {
     await auth('/sign-in/email', { email, password: PASSWORD }).expect(200);
     const { body: address } = await a.post('/api/addresses').send(ADDRESS).expect(201);
     const addToCart = (variantId: string, quantity: number) => a.post('/api/cart/items').send({ variantId, quantity }).expect(200);
-    const checkout = (key: string | null = randomUUID(), body: object = { addressId: address.id }) => {
+    const checkout = (key: string | null = randomUUID(), body: object = { addressId: address.id, paymentMethod: 'qris' }) => {
       const req = a.post('/api/orders');
       return key === null ? req.send(body) : req.set('Idempotency-Key', key).send(body);
     };
@@ -65,38 +76,50 @@ describe('Checkout and Orders', () => {
   };
 
   // Fixtures go straight to the database; the Admin API that writes them is covered in catalog.spec.ts.
-  const variant = async (opts: { productPrice?: number; price?: number | null; stock?: number; name?: string } = {}) => {
-    const category = await prisma.category.create({ data: { name: `Cat ${randomUUID()}` } });
+  const variant = async (opts: { productPrice?: number; price?: number | null; stock?: number; name?: string; image?: string; productImage?: string } = {}) => {
+    const category = await prisma.category.create({ data: { name: `Cat ${randomUUID()}`, slug: randomUUID() } });
     const size = await prisma.optionType.create({ data: { name: `Size ${randomUUID()}`, values: { create: { value: 'M' } } }, include: { values: true } });
     const product = await prisma.product.create({
-      data: {
+      data: { slug: randomUUID(), type: 'Tee',
         name: opts.name ?? 'Tee',
         description: 'A tee',
         categoryId: category.id,
         price: opts.productPrice ?? 100_000,
+        images: opts.productImage ? [opts.productImage] : [],
         optionTypes: { connect: { id: size.id } },
         variants: {
-          create: { sku: `SKU-${randomUUID()}`, stock: opts.stock ?? 10, price: opts.price ?? null, optionValues: { connect: { id: size.values[0]!.id } } },
+          create: { sku: `SKU-${randomUUID()}`, stock: opts.stock ?? 10, price: opts.price ?? null, image: opts.image, optionValues: { connect: { id: size.values[0]!.id } } },
         },
       },
       include: { variants: true },
     });
     return product.variants[0]!;
   };
+  // A signed-in Admin (Google, ADR 0004).
+  const signInAdmin = async () => {
+    const email = `${randomUUID()}@example.com`;
+    await seedAdmin(prisma, email);
+    const a = request.agent(t.app.getHttpServer());
+    const ip = `10.8.${Math.floor(Math.random() * 255)}.${Math.floor(Math.random() * 255)}`;
+    const start = await a.post('/api/auth/sign-in/social').set('Origin', ORIGIN).set('X-Forwarded-For', ip).send({ provider: 'google', callbackURL: '/' }).expect(200);
+    const state = new URL(start.body.url).searchParams.get('state')!;
+    await a.get(`/api/auth/callback/google?code=${google.codeFor({ sub: randomUUID(), email })}&state=${state}`).expect(302);
+    return a;
+  };
   const stockOf = async (id: string) => (await prisma.variant.findUniqueOrThrow({ where: { id } })).stock;
   const shippingFee = async () => (await prisma.storeSettings.findUniqueOrThrow({ where: { id: 1 } })).shippingFee;
 
   it('creates a pending Order from the Cart at database prices, reserves Stock and empties the Cart', async () => {
     const c = await customer();
-    const tee = await variant({ productPrice: 100_000, stock: 5, name: 'Basic tee' });
-    const xl = await variant({ productPrice: 100_000, price: 120_000, stock: 2 });
+    const tee = await variant({ productPrice: 100_000, stock: 5, name: 'Basic tee', image: 'https://img.test/tee-red.webp', productImage: 'https://img.test/tee.webp' });
+    const xl = await variant({ productPrice: 100_000, price: 120_000, stock: 2, productImage: 'https://img.test/xl.webp' });
     await c.addToCart(tee.id, 3);
     await c.addToCart(xl.id, 1);
     const fee = await shippingFee();
 
     // Prices sent by the client are ignored.
     const { body: order } = await c
-      .checkout(randomUUID(), { addressId: c.address.id, total: 1, shippingFee: 0, items: [{ variantId: tee.id, unitPrice: 1 }] })
+      .checkout(randomUUID(), { addressId: c.address.id, paymentMethod: 'qris', total: 1, shippingFee: 0, items: [{ variantId: tee.id, unitPrice: 1 }] })
       .expect(201);
     expect(order).toMatchObject({
       status: 'pending_payment',
@@ -104,11 +127,15 @@ describe('Checkout and Orders', () => {
       shippingFee: fee,
       total: 420_000 + fee,
       address: { ...ADDRESS, line2: null },
+      paymentMethod: 'qris',
+      paidAt: null,
+      payBefore: new Date(Date.parse(order.createdAt) + PAYMENT_WINDOW_MS).toISOString(),
     });
-    expect(order.number).toMatch(/^ORD-\d{8}-\d{4,}$/);
+    expect(order.number).toMatch(/^RK-\d{6}-\d{4,}$/);
+    // The image is the Variant's, else the Product's main one, copied at checkout.
     expect(order.items).toEqual([
-      { variantId: tee.id, productName: 'Basic tee', sku: tee.sku, options: ['M'], unitPrice: 100_000, quantity: 3, lineTotal: 300_000 },
-      { variantId: xl.id, productName: 'Tee', sku: xl.sku, options: ['M'], unitPrice: 120_000, quantity: 1, lineTotal: 120_000 },
+      { variantId: tee.id, productName: 'Basic tee', sku: tee.sku, options: ['M'], image: 'https://img.test/tee-red.webp', unitPrice: 100_000, quantity: 3, lineTotal: 300_000 },
+      { variantId: xl.id, productName: 'Tee', sku: xl.sku, options: ['M'], image: 'https://img.test/xl.webp', unitPrice: 120_000, quantity: 1, lineTotal: 120_000 },
     ]);
     expect(await stockOf(tee.id)).toBe(2);
     expect(await stockOf(xl.id)).toBe(1);
@@ -214,7 +241,7 @@ describe('Checkout and Orders', () => {
     await c.checkout().expect(400);
     const tee = await variant({ stock: 3 });
     await c.addToCart(tee.id, 1);
-    await c.checkout(randomUUID(), { addressId: other.address.id }).expect(404);
+    await c.checkout(randomUUID(), { addressId: other.address.id, paymentMethod: 'qris' }).expect(404);
     await c.checkout(randomUUID(), {}).expect(400);
     expect(await stockOf(tee.id)).toBe(3);
   });
@@ -231,8 +258,24 @@ describe('Checkout and Orders', () => {
 
     const { body: list } = await ann.a.get('/api/orders').expect(200);
     expect(list).toEqual([
-      { id: newer.id, number: newer.number, status: 'pending_payment', total: newer.total, createdAt: newer.createdAt },
-      { id: older.id, number: older.number, status: 'pending_payment', total: older.total, createdAt: older.createdAt },
+      {
+        id: newer.id,
+        number: newer.number,
+        status: 'pending_payment',
+        total: newer.total,
+        createdAt: newer.createdAt,
+        payBefore: new Date(Date.parse(newer.createdAt) + PAYMENT_WINDOW_MS).toISOString(),
+        items: [{ productName: 'Tee', options: ['M'], quantity: 2, image: null }],
+      },
+      {
+        id: older.id,
+        number: older.number,
+        status: 'pending_payment',
+        total: older.total,
+        createdAt: older.createdAt,
+        payBefore: new Date(Date.parse(older.createdAt) + PAYMENT_WINDOW_MS).toISOString(),
+        items: [{ productName: 'Tee', options: ['M'], quantity: 1, image: null }],
+      },
     ]);
     expect(newer.number).not.toBe(older.number);
 
@@ -241,7 +284,7 @@ describe('Checkout and Orders', () => {
     const guest = request(t.app.getHttpServer());
     await guest.get('/api/orders').expect(401);
     await guest.get(`/api/orders/${older.id}`).expect(401);
-    await guest.post('/api/orders').set('Idempotency-Key', randomUUID()).send({ addressId: ann.address.id }).expect(401);
+    await guest.post('/api/orders').set('Idempotency-Key', randomUUID()).send({ addressId: ann.address.id, paymentMethod: 'qris' }).expect(401);
   });
 
   it('lets a Customer cancel their pending Order, returning Stock once however often they repeat it', async () => {
@@ -297,16 +340,6 @@ describe('Checkout and Orders', () => {
   });
 
   describe('Admin', () => {
-    const signInAdmin = async () => {
-      const email = `${randomUUID()}@example.com`;
-      await seedAdmin(prisma, email);
-      const a = request.agent(t.app.getHttpServer());
-      const ip = `10.8.${Math.floor(Math.random() * 255)}.${Math.floor(Math.random() * 255)}`;
-      const start = await a.post('/api/auth/sign-in/social').set('Origin', ORIGIN).set('X-Forwarded-For', ip).send({ provider: 'google', callbackURL: '/' }).expect(200);
-      const state = new URL(start.body.url).searchParams.get('state')!;
-      await a.get(`/api/auth/callback/google?code=${google.codeFor({ sub: randomUUID(), email })}&state=${state}`).expect(302);
-      return a;
-    };
     let admin: request.Agent;
     beforeAll(async () => {
       admin = await signInAdmin();
@@ -362,7 +395,9 @@ describe('Checkout and Orders', () => {
         status: 'paid',
         total: a.order.total,
         createdAt: '2026-03-10T05:00:00.000Z',
-        customer: { name: 'Ann Customer', email: a.c.email },
+        payBefore: null,
+        items: [{ productName: 'Tee', options: ['M'], quantity: 2, image: null }],
+        customer: { name: 'Ann Customer', email: a.c.email, guest: false },
       });
       await admin.get('/api/admin/orders?status=lost').expect(400);
       await admin.get('/api/admin/orders?from=10-03-2026').expect(400);
@@ -373,7 +408,7 @@ describe('Checkout and Orders', () => {
       const { body } = await admin.get(`/api/admin/orders/${o.id}`).expect(200);
       expect(body).toEqual({
         ...o,
-        customer: { name: 'Ann Customer', email: c.email },
+        customer: { name: 'Ann Customer', email: c.email, guest: false },
         shipment: null,
       });
       expect(body.paymentUrl).toBe(`https://pay.test/${o.number}`);
@@ -512,6 +547,229 @@ describe('Checkout and Orders', () => {
       // Whichever moved it first wins; the others find it completed and answer it unchanged.
       expect([received!.status, completed!.status]).toEqual([200, 200]);
       expect(await statusOf(o.id)).toBe('completed');
+    });
+  });
+
+  describe('Guests', () => {
+    const orders = () => t.app.get(OrdersService);
+    const randomIp = () => `10.5.${Math.floor(Math.random() * 255)}.${Math.floor(Math.random() * 255)}`;
+    const PHONE = '0812-3456-7890';
+
+    // A Guest: an anonymous session, made the way the web makes one before the first Cart write.
+    const guest = async () => {
+      const ip = randomIp();
+      const a = request.agent(t.app.getHttpServer());
+      const { body } = await a.post('/api/auth/sign-in/anonymous').set('Origin', ORIGIN).set('X-Forwarded-For', ip).expect(200);
+      const email = `${randomUUID()}@example.com`;
+      const addToCart = (variantId: string, quantity: number) => a.post('/api/cart/items').send({ variantId, quantity }).expect(200);
+      const checkout = (body: object = { address: ADDRESS, email: email.toUpperCase(), phone: PHONE, paymentMethod: 'qris' }, key = randomUUID()) =>
+        a.post('/api/orders').set('Idempotency-Key', key).send(body);
+      const signIn = (account: string) => a.post('/api/auth/sign-in/email').set('Origin', ORIGIN).set('X-Forwarded-For', ip).send({ email: account, password: PASSWORD });
+      const mails = () => t.mailbox.sent.filter((m) => m.to === email);
+      return { a, userId: body.user.id as string, placeholder: body.user.email as string, email, addToCart, checkout, signIn, mails };
+    };
+    // A Guest's placed Order of one unit of a fresh Variant.
+    const guestOrder = async () => {
+      const g = await guest();
+      await g.addToCart((await variant()).id, 1);
+      const { body: order } = await g.checkout().expect(201);
+      return { g, order };
+    };
+    const userIdOf = async (email: string) => (await prisma.user.findUniqueOrThrow({ where: { email } })).id;
+    const track = (body: object, ip = randomIp()) => t.http().post('/api/orders/track').set('X-Forwarded-For', ip).send(body);
+
+    it('checks out with a typed-in Address and a contact, and emails the contact, never the placeholder', async () => {
+      const g = await guest();
+      expect(g.placeholder).toMatch(/@anonymous\.placeholder\.invalid$/);
+      await g.addToCart((await variant()).id, 2);
+
+      const { body: order } = await g.checkout().expect(201);
+
+      expect(order).toMatchObject({ status: 'pending_payment', address: { ...ADDRESS, line2: null }, contact: { email: g.email, phone: PHONE } });
+      expect(order.paymentUrl).toBeTruthy();
+      expect(t.payments.requests.at(-1)?.customer).toMatchObject({ email: g.email, phone: PHONE });
+      await vi.waitFor(() => expect(g.mails().map((m) => m.subject)).toEqual([`Order ${order.number} created`]), { timeout: 15_000 });
+      expect(t.mailbox.sent.filter((m) => m.to === g.placeholder)).toEqual([]);
+      await g.a.get('/api/orders').expect(200).expect((r) => expect(r.body.map((o: { id: string }) => o.id)).toEqual([order.id]));
+    });
+
+    it('requires a Guest to give a contact and an Address inline, and refuses saving Addresses', async () => {
+      const g = await guest();
+      await g.addToCart((await variant()).id, 1);
+
+      await g.checkout({ address: ADDRESS, paymentMethod: 'qris' }).expect(400);
+      await g.checkout({ address: ADDRESS, email: g.email, paymentMethod: 'qris' }).expect(400);
+      await g.checkout({ email: g.email, phone: PHONE, paymentMethod: 'qris' }).expect(400);
+      await g.checkout({ addressId: 'x', address: ADDRESS, email: g.email, phone: PHONE, paymentMethod: 'qris' }).expect(400);
+      await g.checkout({ address: ADDRESS, email: 'not-an-email', phone: PHONE, paymentMethod: 'qris' }).expect(400);
+      await g.a.post('/api/addresses').send(ADDRESS).expect(403);
+      expect(await prisma.order.count({ where: { userId: g.userId } })).toBe(0);
+    });
+
+    it("defaults a Customer's contact to the account email and profile phone, else the recipient's phone", async () => {
+      const c = await customer();
+      await c.addToCart((await variant()).id, 1);
+      const { body: first } = await c.checkout().expect(201);
+      expect(first.contact).toEqual({ email: c.email, phone: ADDRESS.phone });
+
+      await c.a.patch('/api/profile').send({ phone: '0813' }).expect(200);
+      await c.addToCart((await variant()).id, 1);
+      const { body: second } = await c.checkout(randomUUID(), { address: { ...ADDRESS, city: 'Bandung' }, paymentMethod: 'va' }).expect(201);
+      expect(second).toMatchObject({ contact: { email: c.email, phone: '0813' }, address: { city: 'Bandung' } });
+
+      await c.addToCart((await variant()).id, 1);
+      const { body: third } = await c.checkout(randomUUID(), { addressId: c.address.id, email: 'Other@Example.com', phone: '0899', paymentMethod: 'qris' }).expect(201);
+      expect(third.contact).toEqual({ email: 'other@example.com', phone: '0899' });
+    });
+
+    it("lets a Guest read, pay and cancel only their own Orders", async () => {
+      const { g, order } = await guestOrder();
+      const other = await guest();
+      const c = await customer();
+
+      for (const a of [other.a, c.a]) {
+        await a.get(`/api/orders/${order.id}`).expect(404);
+        await a.post(`/api/orders/${order.id}/pay`).expect(404);
+        await a.post(`/api/orders/${order.id}/cancel`).expect(404);
+      }
+      await other.a.get('/api/orders').expect(200).expect((r) => expect(r.body).toEqual([]));
+      await t.http().get(`/api/orders/${order.id}`).expect(401);
+
+      await g.a.get(`/api/orders/${order.id}`).expect(200);
+      await g.a.post(`/api/orders/${order.id}/pay`).expect(200);
+      await g.a.post(`/api/orders/${order.id}/cancel`).expect(200).expect((r) => expect(r.body.status).toBe('cancelled'));
+      await vi.waitFor(() => expect(g.mails().map((m) => m.subject)).toContain(`Order ${order.number} cancelled`), { timeout: 15_000 });
+    });
+
+    it("emails the contact when a Guest's Order is paid and shipped, and shows the Admin it is a Guest's", async () => {
+      const { g, order } = await guestOrder();
+      const n = { order_id: order.number, status_code: '200', gross_amount: `${order.total}.00`, transaction_status: 'settlement' };
+      await orders().applyPaymentNotification({ ...n, signature_key: notificationSignature(n, process.env.MIDTRANS_SERVER_KEY ?? '') });
+      const admin = await signInAdmin();
+
+      const { body: shipped } = await admin.post(`/api/admin/orders/${order.id}/ship`).send({ courier: 'JNE', trackingNumber: 'JNE1' }).expect(200);
+
+      const customerView = { name: ADDRESS.recipientName, email: g.email, guest: true };
+      expect(shipped.customer).toEqual(customerView);
+      const { body: list } = await admin.get('/api/admin/orders').expect(200);
+      expect(list.find((o: { id: string }) => o.id === order.id).customer).toEqual(customerView);
+      await vi.waitFor(() => expect(g.mails().map((m) => m.subject)).toEqual(expect.arrayContaining([`Payment received for Order ${order.number}`, `Order ${order.number} shipped`])), { timeout: 15_000 });
+      expect(t.mailbox.sent.filter((m) => m.to === g.placeholder)).toEqual([]);
+    });
+
+    describe('Track order', () => {
+      it('finds the Order by number and contact email in any case, or phone in any form', async () => {
+        const { g, order } = await guestOrder();
+
+        for (const contact of [g.email, g.email.toUpperCase(), ` ${g.email} `, PHONE, '081234567890', '+62 812 3456 7890', '62-812-3456-7890']) {
+          const { body } = await track({ number: order.number, contact }).expect(200);
+          expect(body).toEqual(order);
+        }
+        await track({ number: order.number.toLowerCase(), contact: g.email }).expect(200);
+      });
+
+      it('answers the same 404 for a wrong contact and an unknown number, and leaks no user', async () => {
+        const { g, order } = await guestOrder();
+        const other = await guestOrder();
+
+        const wrongEmail = await track({ number: order.number, contact: other.g.email }).expect(404);
+        const wrongPhone = await track({ number: order.number, contact: '0899' }).expect(404);
+        const noDigits = await track({ number: order.number, contact: '+-' }).expect(404);
+        const unknown = await track({ number: 'RK-000000-0000', contact: g.email }).expect(404);
+        expect(new Set([wrongEmail.text, wrongPhone.text, noDigits.text, unknown.text]).size).toBe(1);
+        await track({ number: order.number }).expect(400);
+
+        const { body, text } = await track({ number: order.number, contact: g.email }).expect(200);
+        expect(Object.keys(body).sort()).toEqual(Object.keys(order).sort());
+        expect(text).not.toContain(g.userId);
+        expect(text).not.toContain(other.order.number);
+      });
+
+      it('allows 10 tries per client IP and per Order number in 15 minutes, then answers 429', async () => {
+        const ip = randomIp();
+        for (let i = 0; i < 10; i++) await track({ number: `RK-000000-${i}`, contact: '0800' }, ip).expect(404);
+        await track({ number: 'RK-000000-x', contact: '0800' }, ip).expect(429);
+
+        const { g, order } = await guestOrder();
+        for (let i = 0; i < 10; i++) await track({ number: order.number, contact: `0800${i}` }).expect(404);
+        // From a fresh IP and with the right contact: the Order number itself is locked.
+        await track({ number: order.number, contact: g.email }).expect(429);
+
+        t.clock.advance(15 * 60 * 1000 + 1);
+        await track({ number: order.number, contact: g.email }, ip).expect(200);
+      });
+    });
+
+    describe('signing in', () => {
+      it("moves the Guest's Cart and Orders into the account, merging quantities up to the cap, once", async () => {
+        const c = await customer();
+        const [sock, cap, tee] = await Promise.all([variant({ stock: 200 }), variant(), variant()]);
+        await c.addToCart(sock.id, 5);
+        const { g, order } = await guestOrder();
+        await g.addToCart(sock.id, MAX_CART_QUANTITY - 1);
+        await g.addToCart(cap.id, 2);
+        await g.addToCart(tee.id, 1);
+        await g.a.post('/api/cart/items').send({ variantId: tee.id, quantity: 1 }).expect(200);
+
+        const login = await g.signIn(c.email).expect(200);
+
+        const accountId = await userIdOf(c.email);
+        expect(login.body.user.id).toBe(accountId);
+        // The anonymous user is gone, and nothing is left on it.
+        expect(await prisma.user.findUnique({ where: { id: g.userId } })).toBeNull();
+        const quantities = async () =>
+          Object.fromEntries((await c.a.get('/api/cart').expect(200)).body.items.map((i: { variantId: string; quantity: number }) => [i.variantId, i.quantity]));
+        expect(await quantities()).toEqual({ [sock.id]: MAX_CART_QUANTITY, [cap.id]: 2, [tee.id]: 2 });
+        const ids = async () => (await c.a.get('/api/orders').expect(200)).body.map((o: { id: string }) => o.id);
+        expect(await ids()).toEqual([order.id]);
+        await g.a.get(`/api/orders/${order.id}`).expect(200);
+
+        // Signing in again on the same browser is no longer a Guest's sign-in: nothing moves twice.
+        await g.signIn(c.email).expect(200);
+        expect(await quantities()).toEqual({ [sock.id]: MAX_CART_QUANTITY, [cap.id]: 2, [tee.id]: 2 });
+        expect(await ids()).toEqual([order.id]);
+      });
+
+      it('moves once when two sign-ins race, and a racing checkout buys the Cart before it moves or not at all', async () => {
+        for (let i = 0; i < 3; i++) {
+          const c = await customer();
+          const accountId = await userIdOf(c.email);
+          const g = await guest();
+          const v = await variant();
+          await g.addToCart(v.id, 2);
+
+          const [checkout] = await Promise.all([g.checkout(), orders().adoptGuest(g.userId, accountId), orders().adoptGuest(g.userId, accountId)]);
+
+          expect([201, 400]).toContain(checkout.status);
+          const bought = await prisma.orderItem.aggregate({ where: { variantId: v.id }, _sum: { quantity: true } });
+          const inCart = await prisma.cartItem.aggregate({ where: { variantId: v.id }, _sum: { quantity: true } });
+          expect((bought._sum.quantity ?? 0) + (inCart._sum.quantity ?? 0)).toBe(2);
+          expect(await prisma.order.count({ where: { userId: g.userId } })).toBe(0);
+          expect(await prisma.cartItem.count({ where: { userId: g.userId } })).toBe(0);
+          expect(await prisma.order.count({ where: { userId: accountId } })).toBe(checkout.status === 201 ? 1 : 0);
+        }
+      });
+
+      it("keeps a moved Order's Idempotency-Key, so a checkout retried after sign-in returns it", async () => {
+        const c = await customer();
+        const key = randomUUID();
+        const g = await guest();
+        await g.addToCart((await variant()).id, 1);
+        const { body: order } = await g.checkout(undefined, key).expect(201);
+
+        await g.signIn(c.email).expect(200);
+        await c.addToCart((await variant()).id, 1);
+        const { body: retried } = await c.checkout(key).expect(201);
+        expect(retried.id).toBe(order.id);
+
+        // Another Guest's Order under the same key: the account already has it, so the moved one gets its id appended.
+        const g2 = await guest();
+        await g2.addToCart((await variant()).id, 1);
+        const { body: other } = await g2.checkout(undefined, key).expect(201);
+        await g2.signIn(c.email).expect(200);
+        expect(await prisma.order.count({ where: { userId: await userIdOf(c.email) } })).toBe(2);
+        expect((await prisma.order.findUniqueOrThrow({ where: { id: other.id } })).idempotencyKey).toBe(`${key}:${other.id}`);
+      });
     });
   });
 });

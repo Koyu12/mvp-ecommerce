@@ -1,0 +1,266 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Checkout — Raku</title>
+<link rel="icon" href="../assets/logo/logo-mark.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../assets/design-tokens.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@3.19.0/dist/tabler-icons.min.css">
+<link rel="stylesheet" href="../assets/components.css">
+<link rel="stylesheet" href="../assets/layout.css">
+<style>
+  /* page layout: Checkout (no nav, no footer: keep focus on paying) */
+  .co-header { height: var(--header-height); border-bottom: 1px solid var(--border); display: flex; align-items: center; justify-content: space-between; }
+  .co-header .back { font-size: var(--text-small); text-decoration: none; display: inline-flex; gap: var(--space-xs); align-items: center; min-height: 44px; }
+  .co-header .secure { font-size: var(--text-caption); color: var(--text-secondary); display: inline-flex; gap: var(--space-xs); align-items: center; }
+
+  .co { display: grid; gap: var(--space-lg); padding-top: var(--space-lg); padding-bottom: var(--space-3xl); }
+  .co h1 { font-size: var(--text-h2); }
+
+  /* order summary: collapsible on mobile, sticky card on desktop */
+  .summary { background: var(--bg-surface); border-radius: var(--radius-card); }
+  .summary > summary { list-style: none; cursor: pointer; padding: var(--space-md); display: flex; justify-content: space-between; align-items: center; min-height: 44px; font-size: var(--text-small); }
+  .summary > summary::-webkit-details-marker { display: none; }
+  .summary > summary b { font-weight: var(--weight-medium); font-size: var(--text-body); }
+  .summary > summary .ti-chevron-down { transition: transform var(--duration-fast) var(--ease-out); }
+  .summary[open] > summary .ti-chevron-down { transform: rotate(180deg); }
+  .sum-body { padding: 0 var(--space-md) var(--space-md); display: grid; gap: var(--space-md); }
+  .item .thumb { background: var(--color-white); }
+  .lines { display: grid; gap: var(--space-sm); font-size: var(--text-small); border-top: 1px solid var(--border); padding-top: var(--space-md); }
+  .lines div { display: flex; justify-content: space-between; }
+  .lines .grand { font-size: var(--text-body); font-weight: var(--weight-medium); border-top: 1px solid var(--border); padding-top: var(--space-sm); }
+  .assure { display: grid; gap: var(--space-xs); font-size: var(--text-caption); color: var(--text-secondary); }
+  .assure .ok { color: var(--accent); }
+
+  /* step cards */
+  .step { border: 1px solid var(--border); border-radius: var(--radius-card); padding: var(--space-lg) var(--space-md); }
+  .step + .step { margin-top: var(--space-md); }
+  .step-head { display: flex; justify-content: space-between; align-items: center; gap: var(--space-md); }
+  .step-head h2 { font-family: var(--font-body); font-size: var(--text-h3); font-weight: var(--weight-medium); margin: 0; display: flex; gap: var(--space-sm); align-items: center; }
+  .num { width: 24px; height: 24px; border-radius: 50%; display: inline-grid; place-items: center; font-size: var(--text-caption); border: 1px solid var(--color-ink); }
+  .step.is-done .num { background: var(--accent); border-color: var(--accent); color: var(--color-white); }
+  .step.is-locked { color: var(--text-secondary); }
+  .step.is-locked .num { border-color: var(--color-line); }
+  .step-body { margin-top: var(--space-lg); display: grid; gap: var(--space-md); }
+  .step-sum { margin: var(--space-sm) 0 0 32px; font-size: var(--text-small); color: var(--text-secondary); }
+  .step:not(.is-open) .step-body { display: none; }
+  .step:not(.is-done) .step-sum, .step:not(.is-done) .edit, .step.is-open .step-sum, .step.is-open .edit { display: none; }
+
+  .field { max-width: none; }
+  .field .opt-label { color: var(--text-secondary); }
+  .two { display: grid; gap: var(--space-md); }
+  select.input { appearance: none; background-image: linear-gradient(45deg, transparent 50%, var(--color-ink) 50%), linear-gradient(135deg, var(--color-ink) 50%, transparent 50%); background-position: calc(100% - 20px) 50%, calc(100% - 15px) 50%; background-size: 5px 5px; background-repeat: no-repeat; padding-right: var(--space-xl); }
+  textarea.input { height: auto; min-height: 88px; padding: var(--space-sm) var(--input-padding-x); resize: vertical; line-height: 1.5; }
+  .help.error[hidden] { display: none; }
+  .note { font-size: var(--text-small); color: var(--text-secondary); margin: 0; }
+  .note a { color: var(--text-primary); }
+
+  /* radio cards: courier + payment */
+  .opts { display: grid; gap: var(--space-sm); border: 0; padding: 0; margin: 0; }
+  .opts legend { font-size: var(--text-small); margin-bottom: var(--space-sm); padding: 0; }
+  .opt { display: grid; grid-template-columns: 20px 1fr auto; gap: var(--space-md); align-items: center; padding: var(--space-md); border: 1px solid var(--border); border-radius: var(--radius-input); cursor: pointer; font-size: var(--text-small); }
+  .opt:hover { border-color: var(--color-stone); }
+  .opt input { accent-color: var(--accent); width: 18px; height: 18px; margin: 0; }
+  .opt:has(input:checked) { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
+  .opt:has(input:focus-visible) { box-shadow: var(--focus-ring); }
+  .opt b { font-weight: var(--weight-medium); display: block; font-size: var(--text-body); }
+  .opt .price { font-weight: var(--weight-medium); }
+  .opts.is-error .opt { border-color: var(--input-border-error); }
+  .pay-icons { display: flex; flex-wrap: wrap; gap: var(--space-xs); margin-top: var(--space-xs); }
+  .pay-icons span { font-size: var(--text-caption); border: 1px solid var(--border); border-radius: var(--radius-input); padding: 0 var(--space-xs); color: var(--text-secondary); }
+
+  .btn-block { width: 100%; justify-content: center; }
+
+  @media (min-width: 768px) {
+    .two { grid-template-columns: 1fr 1fr; }
+    .step { padding: var(--space-lg); }
+  }
+  @media (min-width: 1024px) {
+    .co { grid-template-columns: 1.4fr 1fr; gap: var(--space-2xl); align-items: start; padding-top: var(--space-2xl); }
+    .co-main { order: 1; }
+    .summary { order: 2; position: sticky; top: var(--space-lg); }
+    .summary > summary { pointer-events: none; }
+    .summary > summary .ti-chevron-down { display: none; }
+  }
+</style>
+</head>
+<body>
+
+<header class="wrap co-header">
+  <a class="back" href="product.html"><i class="ti ti-arrow-left" aria-hidden="true"></i>Keranjang</a>
+  <a href="home.html" aria-label="Raku, beranda"><img src="../assets/logo/logo-wordmark.svg" alt="" height="24"></a>
+  <span class="secure"><i class="ti ti-lock" aria-hidden="true"></i>Aman</span>
+</header>
+
+<main class="wrap co">
+  <details class="summary" id="summary">
+    <summary><span>Ringkasan pesanan <i class="ti ti-chevron-down" aria-hidden="true"></i></span><b id="sum-top">Rp 389.000</b></summary>
+    <div class="sum-body">
+      <div class="item"><div class="thumb"></div><div><div style="font-size: var(--text-small);">Raku Calm 01</div><div class="caption">Calm · EU 43 · 1 pasang</div></div><div style="font-size: var(--text-small); font-weight: var(--weight-medium);">Rp 389.000</div></div>
+      <div class="lines">
+        <div><span>Subtotal</span><span>Rp 389.000</span></div>
+        <div><span>Ongkir</span><span id="sum-ship" class="muted">Pilih kurir dulu</span></div>
+        <div class="grand"><span>Total</span><span id="sum-total">Rp 389.000</span></div>
+      </div>
+      <div class="assure">
+        <!-- DRAFT: klaim "rancangan sendiri, dibuat di Indonesia" belum dikonfirmasi -->
+        <span><i class="ti ti-circle-check ok" aria-hidden="true"></i> Rancangan sendiri, dibuat di Indonesia</span>
+        <span><i class="ti ti-arrows-exchange" aria-hidden="true"></i> Tukar ukuran 7 hari</span>
+      </div>
+    </div>
+  </details>
+
+  <div class="co-main">
+    <h1 style="margin-bottom: var(--space-lg);">Checkout</h1>
+
+    <!-- Step 1 -->
+    <section class="step is-open" id="s1" aria-labelledby="s1-title">
+      <div class="step-head"><h2 id="s1-title"><span class="num">1</span>Kontak</h2><button class="btn btn-text edit" data-edit="s1">Ubah</button></div>
+      <p class="step-sum" id="s1-sum"></p>
+      <form class="step-body" novalidate data-step="s1">
+        <p class="note">Sudah punya akun? <a href="auth.html">Masuk</a> untuk isi otomatis. Atau lanjut tanpa akun.</p>
+        <div class="field"><label for="email">Email</label><input class="input" id="email" type="email" autocomplete="email" placeholder="nama@email.com" aria-describedby="email-e"><span class="help error" id="email-e" hidden></span></div>
+        <div class="field"><label for="phone">Nomor HP (WhatsApp)</label><input class="input" id="phone" type="tel" inputmode="tel" autocomplete="tel" placeholder="0812 3456 7890" aria-describedby="phone-h phone-e"><span class="help" id="phone-h">Untuk update pengiriman dan kurir.</span><span class="help error" id="phone-e" hidden></span></div>
+        <button class="btn btn-primary btn-block" type="submit">Lanjut ke alamat</button>
+      </form>
+    </section>
+
+    <!-- Step 2 -->
+    <section class="step is-locked" id="s2" aria-labelledby="s2-title">
+      <div class="step-head"><h2 id="s2-title"><span class="num">2</span>Alamat & kurir</h2><button class="btn btn-text edit" data-edit="s2">Ubah</button></div>
+      <p class="step-sum" id="s2-sum"></p>
+      <form class="step-body" novalidate data-step="s2">
+        <div class="field"><label for="name">Nama penerima</label><input class="input" id="name" autocomplete="name" placeholder="Nama sesuai KTP" aria-describedby="name-e"><span class="help error" id="name-e" hidden></span></div>
+        <div class="field"><label for="addr">Alamat lengkap</label><textarea class="input" id="addr" autocomplete="street-address" placeholder="Jl. Kemang Raya No. 10, RT 02/RW 03" aria-describedby="addr-e"></textarea><span class="help error" id="addr-e" hidden></span></div>
+        <div class="two">
+          <div class="field"><label for="prov">Provinsi</label><select class="input" id="prov" aria-describedby="prov-e"><option value="">Pilih provinsi</option><option>DKI Jakarta</option><option>Jawa Barat</option><option>Jawa Timur</option><option>Bali</option></select><span class="help error" id="prov-e" hidden></span></div>
+          <div class="field"><label for="city">Kota / kabupaten</label><select class="input" id="city" aria-describedby="city-e"><option value="">Pilih kota</option><option>Jakarta Selatan</option><option>Jakarta Barat</option><option>Bandung</option><option>Surabaya</option></select><span class="help error" id="city-e" hidden></span></div>
+          <div class="field"><label for="dist">Kecamatan</label><select class="input" id="dist" aria-describedby="dist-e"><option value="">Pilih kecamatan</option><option>Mampang Prapatan</option><option>Kebayoran Baru</option><option>Cilandak</option></select><span class="help error" id="dist-e" hidden></span></div>
+          <div class="field"><label for="zip">Kode pos</label><input class="input" id="zip" inputmode="numeric" autocomplete="postal-code" maxlength="5" placeholder="12730" aria-describedby="zip-e"><span class="help error" id="zip-e" hidden></span></div>
+        </div>
+        <div class="field"><label for="memo">Catatan untuk kurir <span class="opt-label">(opsional)</span></label><input class="input" id="memo" placeholder="Pagar hitam, titip ke satpam"></div>
+
+        <fieldset class="opts" id="couriers" aria-describedby="courier-e">
+          <legend>Kurir</legend>
+          <label class="opt"><input type="radio" name="courier" value="12000" data-label="JNE REG"><span><b>JNE REG</b><span class="muted">Tiba 2–3 hari</span></span><span class="price">Rp 12.000</span></label>
+          <label class="opt"><input type="radio" name="courier" value="13000" data-label="J&T EZ"><span><b>J&T EZ</b><span class="muted">Tiba 2–3 hari</span></span><span class="price">Rp 13.000</span></label>
+          <label class="opt"><input type="radio" name="courier" value="18000" data-label="SiCepat BEST"><span><b>SiCepat BEST</b><span class="muted">Tiba 1–2 hari</span></span><span class="price">Rp 18.000</span></label>
+          <label class="opt"><input type="radio" name="courier" value="35000" data-label="GoSend Same Day"><span><b>GoSend Same Day</b><span class="muted">Tiba hari ini, dalam kota</span></span><span class="price">Rp 35.000</span></label>
+        </fieldset>
+        <span class="help error" id="courier-e" hidden></span>
+        <button class="btn btn-primary btn-block" type="submit">Lanjut ke pembayaran</button>
+      </form>
+    </section>
+
+    <!-- Step 3 -->
+    <section class="step is-locked" id="s3" aria-labelledby="s3-title">
+      <div class="step-head"><h2 id="s3-title"><span class="num">3</span>Bayar</h2></div>
+      <form class="step-body" novalidate data-step="s3">
+        <fieldset class="opts">
+          <legend>Metode pembayaran</legend>
+          <label class="opt"><input type="radio" name="pay" value="qris" checked><span><b>QRIS</b><span class="muted">Scan dari aplikasi bank atau e-wallet apa saja</span></span><span></span></label>
+          <label class="opt"><input type="radio" name="pay" value="ewallet"><span><b>E-wallet</b><span class="pay-icons"><span>GoPay</span><span>OVO</span><span>DANA</span><span>ShopeePay</span></span></span><span></span></label>
+          <label class="opt"><input type="radio" name="pay" value="va"><span><b>Virtual Account</b><span class="pay-icons"><span>BCA</span><span>BNI</span><span>BRI</span><span>Mandiri</span><span>Permata</span></span></span><span></span></label>
+          <label class="opt"><input type="radio" name="pay" value="card"><span><b>Kartu kredit / debit</b><span class="pay-icons"><span>Visa</span><span>Mastercard</span><span>JCB</span></span></span><span></span></label>
+        </fieldset>
+        <p class="note">Pembayaran diproses oleh Midtrans. Kami tidak menyimpan data kartu kamu.</p>
+        <button class="btn btn-primary btn-block" type="submit" id="pay-btn">Bayar Rp 389.000</button>
+        <p class="caption" style="margin: 0; text-align: center;">Dengan membayar, kamu setuju dengan <a href="#">Syarat</a> dan <a href="#">Kebijakan privasi</a>.</p>
+      </form>
+    </section>
+  </div>
+</main>
+
+<script>
+  // demo behavior only; real address data comes from Biteship, payment from Midtrans Snap
+  const SUBTOTAL = 389000;
+  const rp = n => 'Rp ' + new Intl.NumberFormat('id-ID').format(n);
+  const $ = id => document.getElementById(id);
+
+  const isEmail = v => /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(v);
+  const normPhone = v => v.replace(/[\s-]/g, '').replace(/^\+?62/, '0');
+  const isPhone = v => /^08\d{8,11}$/.test(normPhone(v));
+  const isZip = v => /^\d{5}$/.test(v);
+  // self-check for the validators
+  console.assert(isPhone('0812 3456 7890') && isPhone('+62 812-3456-7890') && !isPhone('0212345') && !isPhone('6281234'), 'phone check');
+  console.assert(isEmail('a@b.co') && !isEmail('a@b') && !isEmail('a b@c.id'), 'email check');
+  console.assert(isZip('12730') && !isZip('1273') && !isZip('12a30'), 'zip check');
+
+  function setErr(id, msg) {
+    const el = $(id), e = $(id + '-e');
+    if (el) el.classList.toggle('is-error', !!msg), el.setAttribute('aria-invalid', msg ? 'true' : 'false');
+    e.hidden = !msg;
+    e.innerHTML = msg ? '<i class="ti ti-alert-circle" aria-hidden="true"></i> ' + msg : '';
+    return !msg;
+  }
+
+  const rules = {
+    s1: () => [
+      setErr('email', !$('email').value.trim() ? 'Isi email dulu.' : !isEmail($('email').value.trim()) ? 'Format email belum benar.' : ''),
+      setErr('phone', !$('phone').value.trim() ? 'Isi nomor HP dulu.' : !isPhone($('phone').value) ? 'Nomor HP diawali 08, 10–13 angka.' : ''),
+    ],
+    s2: () => {
+      const r = [
+        setErr('name', $('name').value.trim() ? '' : 'Isi nama penerima.'),
+        setErr('addr', $('addr').value.trim().length >= 10 ? '' : 'Tulis alamat lengkap: jalan, nomor, RT/RW.'),
+        setErr('prov', $('prov').value ? '' : 'Pilih provinsi.'),
+        setErr('city', $('city').value ? '' : 'Pilih kota.'),
+        setErr('dist', $('dist').value ? '' : 'Pilih kecamatan.'),
+        setErr('zip', isZip($('zip').value) ? '' : 'Kode pos harus 5 angka.'),
+      ];
+      const picked = document.querySelector('input[name=courier]:checked');
+      $('couriers').classList.toggle('is-error', !picked);
+      r.push(setErr('courier', picked ? '' : 'Pilih kurir dulu.'));
+      return r;
+    },
+  };
+
+  const summaries = {
+    s1: () => `${$('email').value.trim()} · ${$('phone').value.trim()}`,
+    s2: () => `${$('name').value.trim()}, ${$('dist').value}, ${$('city').value} ${$('zip').value} · ${document.querySelector('input[name=courier]:checked').dataset.label}`,
+  };
+
+  function open(id) {
+    ['s1', 's2', 's3'].forEach(s => $(s).classList.toggle('is-open', s === id));
+    $(id).classList.remove('is-locked');
+    $(id).querySelector('input, select, textarea')?.focus({ preventScroll: true });
+    $(id).scrollIntoView({ block: 'start', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+  }
+
+  document.querySelectorAll('form[data-step]').forEach(f => f.addEventListener('submit', e => {
+    e.preventDefault();
+    const s = f.dataset.step;
+    if (s === 's3') {
+      // demo: real flow opens Midtrans Snap; card settles instantly, the rest wait for payment
+      const pay = document.querySelector('input[name=pay]:checked').value;
+      location.href = pay === 'card' ? 'payment.html?status=success' : 'payment.html?status=pending&method=' + (pay === 'va' ? 'va' : 'qris');
+      return;
+    }
+    const ok = rules[s]().every(Boolean);
+    if (!ok) { f.querySelector('[aria-invalid="true"], .opts.is-error input')?.focus(); return; }
+    $(s).classList.add('is-done');
+    $(s + '-sum').textContent = summaries[s]();
+    open(s === 's1' ? 's2' : 's3');
+  }));
+
+  document.querySelectorAll('[data-edit]').forEach(b => b.addEventListener('click', () => open(b.dataset.edit)));
+
+  // clear an error as soon as the field is edited
+  document.querySelectorAll('.input').forEach(el => el.addEventListener('input', () => { if ($(el.id + '-e')) setErr(el.id, ''); }));
+
+  document.querySelectorAll('input[name=courier]').forEach(r => r.addEventListener('change', () => {
+    const ship = Number(r.value), total = SUBTOTAL + ship;
+    $('couriers').classList.remove('is-error'); setErr('courier', '');
+    $('sum-ship').textContent = rp(ship); $('sum-ship').classList.remove('muted');
+    $('sum-total').textContent = rp(total); $('sum-top').textContent = rp(total);
+    $('pay-btn').textContent = 'Bayar ' + rp(total);
+  }));
+
+  // summary is always open on desktop
+  const mq = matchMedia('(min-width: 1024px)');
+  const syncSummary = () => { if (mq.matches) $('summary').open = true; };
+  mq.addEventListener('change', syncSummary); syncSummary();
+</script>
+</body>
+</html>

@@ -1,3 +1,5 @@
+import type { PaymentMethod } from '@mvp/shared';
+
 // A payment for one Order. Item prices times quantities sum to `total`; the Shipping fee is one of the items.
 export type PaymentRequest = {
   orderNumber: string;
@@ -7,6 +9,8 @@ export type PaymentRequest = {
   // The payment page expires `expiryMinutes` after this, the Order's creation.
   startTime: Date;
   expiryMinutes: number;
+  // The kind of payment the Customer chose; the payment page offers only methods of that kind. Left out: every method.
+  method?: PaymentMethod;
   // Where the payment page sends the Customer when done.
   finishUrl: string;
 };

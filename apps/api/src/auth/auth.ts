@@ -1,13 +1,16 @@
 import { betterAuth } from 'better-auth';
 import { prismaAdapter } from 'better-auth/adapters/prisma';
 import { APIError, createAuthMiddleware } from 'better-auth/api';
-import { admin, openAPI } from 'better-auth/plugins';
+import type { ModuleRef } from '@nestjs/core';
+import { admin, anonymous, openAPI } from 'better-auth/plugins';
 import { createAccessControl } from 'better-auth/plugins/access';
 import { ADMIN, isAdmin, normaliseEmail } from '@mvp/shared';
 import { docsEnabled } from '../common/docs';
+import { windowLimiter } from '../common/window-limiter';
 import { Clock } from '../infra/clock';
 import { EmailQueue } from '../email/email.queue';
 import { PrismaService } from '../infra/prisma.service';
+import { OrdersService } from '../orders/orders.service';
 
 export const AUTH = Symbol('AUTH');
 
@@ -17,25 +20,9 @@ const roles = { admin: ac.newRole({ user: ['list', 'set-role'] }), customer: ac.
 
 const FIFTEEN_MINUTES = 15 * 60 * 1000;
 
-// Fixed-window counter per key; returns false once `max` hits land inside one window.
-// shortcut: in-memory and per process like Better Auth's own limits; move to shared storage with them.
-function windowLimiter(clock: Clock, max: number, windowMs: number) {
-  const hits = new Map<string, { count: number; resetAt: number }>();
-  return (key: string): boolean => {
-    const now = clock.now().getTime();
-    // Keeps memory bounded when an attacker sprays many distinct emails.
-    if (hits.size > 10_000) for (const [k, v] of hits) if (v.resetAt <= now) hits.delete(k);
-    const entry = hits.get(key);
-    if (!entry || entry.resetAt <= now) {
-      hits.set(key, { count: 1, resetAt: now + windowMs });
-      return true;
-    }
-    return ++entry.count <= max;
-  };
-}
-
 // Better Auth owns signup, login, verification and password reset under /api/auth/*.
-export function createAuth(prisma: PrismaService, emails: EmailQueue, clock: Clock) {
+// `modules` finds OrdersService when a Guest signs in: OrdersModule imports this module, so it can't be injected here.
+export function createAuth(prisma: PrismaService, emails: EmailQueue, clock: Clock, modules: ModuleRef) {
   // IP limits alone fall to a spoofed X-Forwarded-For or many IPs; these cap guesses per account.
   const loginPerEmail = windowLimiter(clock, 10, FIFTEEN_MINUTES);
   const resetRequestPerEmail = windowLimiter(clock, 3, FIFTEEN_MINUTES);
@@ -47,6 +34,14 @@ export function createAuth(prisma: PrismaService, emails: EmailQueue, clock: Clo
     plugins: [
       // Adds `role` and the /admin/* routes, open to Admins only and limited by `roles` above.
       admin({ ac, roles, defaultRole: 'customer', adminRoles: [ADMIN] }),
+      // Guests (ADR 0005): POST /sign-in/anonymous gives a visitor a session with a placeholder email, so the Cart and
+      // checkout work without an account. On sign-in or sign-up the Guest's Cart and Orders move to the account, then
+      // the plugin deletes the anonymous user (which fails, and is only logged, if an Order is still on it).
+      // shortcut: anonymous users with no Orders are never deleted; add a job removing those idle for weeks when the user table grows.
+      anonymous({
+        onLinkAccount: ({ anonymousUser, newUser }) =>
+          modules.get(OrdersService, { strict: false }).adoptGuest(anonymousUser.user.id, newUser.user.id),
+      }),
       // Describes /api/auth/* for /docs-json. Off with the docs; its own Scalar page is off always.
       ...(docsEnabled() ? [openAPI({ disableDefaultReference: true })] : []),
     ],
@@ -58,6 +53,10 @@ export function createAuth(prisma: PrismaService, emails: EmailQueue, clock: Clo
     },
     hooks: {
       before: createAuthMiddleware(async (ctx) => {
+        // Guests are not Customers, so the Admin's user list leaves them out. This replaces any filter the client sent.
+        if (ctx.path === '/admin/list-users') {
+          return { context: { query: { ...ctx.query, filterField: 'isAnonymous', filterValue: false, filterOperator: 'eq' } } };
+        }
         const email: unknown = ctx.body?.email;
         if (typeof email !== 'string') return;
         const key = normaliseEmail(email);
@@ -91,6 +90,8 @@ export function createAuth(prisma: PrismaService, emails: EmailQueue, clock: Clo
         '/sign-up/email': { window: 60, max: 5 },
         '/request-password-reset': { window: 60, max: 3 },
         '/reset-password': { window: 60, max: 5 },
+        // Each call makes a user row.
+        '/sign-in/anonymous': { window: 60, max: 10 },
       },
     },
     account: {
@@ -101,6 +102,13 @@ export function createAuth(prisma: PrismaService, emails: EmailQueue, clock: Clo
     databaseHooks: {
       user: {
         update: {
+          // An anonymous user is never an Admin (ADR 0005). The database refuses it too; this answers 400 instead of 500.
+          // Runs after the admin plugin checked the caller is an Admin, so it reveals nothing to anyone else.
+          before: async (data, ctx) => {
+            if (ctx?.path !== '/admin/set-role' || !isAdmin({ role: data.role })) return;
+            const target = await prisma.user.findUnique({ where: { id: String(ctx.body?.userId) }, select: { isAnonymous: true } });
+            if (target?.isAnonymous) throw new APIError('BAD_REQUEST', { message: 'A Guest cannot be an Admin' });
+          },
           // A session made by password sign-in must not become an Admin session (ADR 0004): promotion
           // signs the user out everywhere, so their next session comes from Google.
           after: async (user, ctx) => {

@@ -97,6 +97,26 @@ describe('Admins', () => {
     expect(viaGoogle).toMatchObject({ id: user.id, role: 'admin' });
   });
 
+  it('never makes a Guest an Admin, hides Guests from the user list, and refuses them Admin routes', async () => {
+    const { c: admin } = await signInAdmin();
+    const guest = client();
+    const anonymous = (await guest.post('/sign-in/anonymous', {}).expect(200)).body.user;
+
+    await guest.get('/api/auth/admin/list-users').expect(403);
+    await guest.get('/api/admin/orders').expect(403);
+    await guest.post('/admin/set-role', { userId: anonymous.id, role: 'admin' }).expect(403);
+    const list = await admin.get(`/api/auth/admin/list-users?limit=1000`).expect(200);
+    expect(list.body.users.map((u: { id: string }) => u.id)).not.toContain(anonymous.id);
+    expect(list.body.users.length).toBeGreaterThan(0);
+
+    const promote = await admin.post('/admin/set-role', { userId: anonymous.id, role: 'admin' });
+    expect(promote.status).toBe(400);
+    // The database refuses it too, whatever path tries.
+    await expect(prisma.user.update({ where: { id: anonymous.id }, data: { role: 'admin' } })).rejects.toThrow(/user_anonymous_not_admin/);
+    expect((await prisma.user.findUniqueOrThrow({ where: { id: anonymous.id } })).role).toBe('customer');
+    await guest.get('/api/auth/admin/list-users').expect(403);
+  });
+
   it('signs a Customer out everywhere when promoted, so a password session never becomes an Admin session', async () => {
     const { c: admin } = await signInAdmin();
     const { c: promoted, user } = await signUpCustomer();

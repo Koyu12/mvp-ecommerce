@@ -9,6 +9,6 @@ import { ProfileService } from './profile.service';
   imports: [AuthModule],
   controllers: [ProfileController, AddressesController],
   providers: [ProfileService, AddressesService],
-  exports: [AddressesService],
+  exports: [AddressesService, ProfileService],
 })
 export class AccountModule {}

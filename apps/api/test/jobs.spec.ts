@@ -35,14 +35,14 @@ describe('Unpaid Order expiry', () => {
     await prisma.user.update({ where: { id: body.user.id }, data: { emailVerified: true } });
     await auth('/sign-in/email', { email, password: PASSWORD }).expect(200);
     const { body: address } = await a.post('/api/addresses').send(ADDRESS).expect(201);
-    const category = await prisma.category.create({ data: { name: `Cat ${randomUUID()}` } });
+    const category = await prisma.category.create({ data: { name: `Cat ${randomUUID()}`, slug: randomUUID() } });
     const product = await prisma.product.create({
-      data: { name: 'Basic tee', description: 'A tee', categoryId: category.id, price: 75_000, variants: { create: { sku: `SKU-${randomUUID()}`, stock: 10 } } },
+      data: { slug: randomUUID(), type: 'Tee', name: 'Basic tee', description: 'A tee', categoryId: category.id, price: 75_000, variants: { create: { sku: `SKU-${randomUUID()}`, stock: 10 } } },
       include: { variants: true },
     });
     const variant = product.variants[0]!;
     await a.post('/api/cart/items').send({ variantId: variant.id, quantity: 2 }).expect(200);
-    const { body: order } = await a.post('/api/orders').set('Idempotency-Key', randomUUID()).send({ addressId: address.id }).expect(201);
+    const { body: order } = await a.post('/api/orders').set('Idempotency-Key', randomUUID()).send({ addressId: address.id, paymentMethod: 'qris' }).expect(201);
     const stock = async () => (await prisma.variant.findUniqueOrThrow({ where: { id: variant.id } })).stock;
     const status = async () => (await prisma.order.findUniqueOrThrow({ where: { id: order.id } })).status;
     expect(await stock()).toBe(8);
@@ -189,6 +189,8 @@ describe('Shipped Order auto-complete', () => {
         number: `ORD-${randomUUID()}`,
         userId: user.id,
         idempotencyKey: randomUUID(),
+        contactEmail: user.email,
+        contactPhone: '0812',
         status,
         subtotal: 100_000,
         shippingFee: 0,

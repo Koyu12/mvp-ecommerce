@@ -11,7 +11,7 @@ const ON_SALE = { archived: false } satisfies Prisma.VariantWhereInput;
 export class StorefrontService {
   constructor(private readonly prisma: PrismaService) {}
 
-  async list({ categoryId, q, minPrice, maxPrice, optionValueIds, page, pageSize }: ReturnType<typeof StorefrontQuery.parse>): Promise<ProductPage> {
+  async list({ categoryId, categorySlug, type, sort, q, minPrice, maxPrice, optionValueIds, page, pageSize }: ReturnType<typeof StorefrontQuery.parse>): Promise<ProductPage> {
     // One Variant on sale must match every filter at once: price, and one of the picked values of each Option type.
     const variant: Prisma.VariantWhereInput = { ...ON_SALE, AND: [] };
     if (optionValueIds?.length) {
@@ -33,29 +33,47 @@ export class StorefrontService {
     const where: Prisma.ProductWhereInput = {
       archived: false,
       categoryId,
+      category: categorySlug ? { slug: categorySlug } : undefined,
+      type: type ? { equals: type, mode: 'insensitive' } : undefined,
       // ILIKE, served by the trigram index on product.name.
       name: q ? { contains: q, mode: 'insensitive' } : undefined,
       variants: { some: variant },
     };
-    const [total, rows] = await Promise.all([
-      this.prisma.product.count({ where }),
-      this.prisma.product.findMany({
-        where,
-        orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
-        skip: (page - 1) * pageSize,
-        take: pageSize,
-        select: {
-          id: true,
-          name: true,
-          categoryId: true,
-          price: true,
-          images: true,
-          // The "from" price counts only Variants matching the filters; Stock counts every Variant on sale.
-          variants: { where: variant, select: { price: true } },
-          _count: { select: { variants: { where: { ...ON_SALE, stock: { gt: 0 } } } } },
-        },
-      }),
-    ]);
+    const select = {
+      id: true,
+      name: true,
+      slug: true,
+      type: true,
+      categoryId: true,
+      category: { select: { name: true, slug: true } },
+      price: true,
+      images: true,
+      // The "from" price counts only Variants matching the filters; Stock counts every Variant on sale.
+      variants: { where: variant, select: { price: true } },
+      _count: { select: { variants: { where: { ...ON_SALE, stock: { gt: 0 } } } } },
+    } satisfies Prisma.ProductSelect;
+    const newest: Prisma.ProductOrderByWithRelationInput[] = [{ createdAt: 'desc' }, { id: 'desc' }];
+    const skip = (page - 1) * pageSize;
+    const total = await this.prisma.product.count({ where });
+    let rows;
+    if (sort === 'relevance' && q) {
+      // Names starting with q come first, then the others, newest first in each. The page is a window over the two lists joined.
+      const starts: Prisma.ProductWhereInput = { name: { startsWith: q, mode: 'insensitive' } };
+      const first = await this.prisma.product.count({ where: { ...where, ...starts } });
+      const fromFirst = Math.max(0, Math.min(pageSize, first - skip));
+      const [a, b] = await Promise.all([
+        fromFirst ? this.prisma.product.findMany({ where: { ...where, ...starts }, orderBy: newest, skip, take: fromFirst, select }) : [],
+        fromFirst < pageSize
+          ? this.prisma.product.findMany({ where: { ...where, NOT: starts }, orderBy: newest, skip: Math.max(0, skip - first), take: pageSize - fromFirst, select })
+          : [],
+      ]);
+      rows = [...a, ...b];
+    } else {
+      // shortcut: price sorts use the Product's base price, so a Variant's own price can reorder it against fromPrice; sort by fromPrice in SQL if that shows up.
+      const orderBy: Prisma.ProductOrderByWithRelationInput[] =
+        sort === 'price_asc' ? [{ price: 'asc' }, ...newest] : sort === 'price_desc' ? [{ price: 'desc' }, ...newest] : newest;
+      rows = await this.prisma.product.findMany({ where, orderBy, skip, take: pageSize, select });
+    }
     const items = rows.map(({ variants, _count, price, images, ...p }) => ({
       ...p,
       image: images[0] ?? null,
@@ -65,23 +83,27 @@ export class StorefrontService {
     return { items, total, page, pageSize };
   }
 
-  async get(id: string): Promise<StorefrontProduct> {
+  async get(idOrSlug: string): Promise<StorefrontProduct> {
+    const byIdOrSlug = { OR: [{ id: idOrSlug }, { slug: idOrSlug }] } satisfies Prisma.ProductWhereInput;
     const row = await this.prisma.product.findFirst({
-      where: { id, archived: false, variants: { some: ON_SALE } },
+      where: { ...byIdOrSlug, archived: false, variants: { some: ON_SALE } },
       select: {
         id: true,
         name: true,
+        slug: true,
+        type: true,
         description: true,
+        specs: true,
         price: true,
         images: true,
-        category: { select: { id: true, name: true } },
+        category: { select: { id: true, name: true, slug: true, description: true } },
         optionTypes: {
           orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
           select: {
             id: true,
             name: true,
             values: {
-              where: { variants: { some: { ...ON_SALE, productId: id } } },
+              where: { variants: { some: { ...ON_SALE, product: byIdOrSlug } } },
               orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
               select: { id: true, value: true },
             },

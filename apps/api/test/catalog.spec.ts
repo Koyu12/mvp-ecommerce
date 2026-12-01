@@ -86,18 +86,31 @@ describe('Admin catalog', () => {
     it('creates, lists, renames and deletes a Category', async () => {
       const name = unique('T-shirts');
       const { body: created } = await admin.post('/api/admin/categories').send({ name }).expect(201);
-      expect(created).toEqual({ id: expect.any(String), name });
+      expect(created).toEqual({ id: expect.any(String), name, slug: expect.stringMatching(/^t-shirts-/), description: null });
 
       const list = await admin.get('/api/admin/categories').expect(200);
       expect(list.body).toContainEqual(created);
 
       const renamed = await admin.patch(`/api/admin/categories/${created.id}`).send({ name: `${name} 2` }).expect(200);
-      expect(renamed.body).toEqual({ id: created.id, name: `${name} 2` });
+      expect(renamed.body).toEqual({ ...created, name: `${name} 2` });
 
       await admin.delete(`/api/admin/categories/${created.id}`).expect(204);
       const after = await admin.get('/api/admin/categories').expect(200);
       expect(after.body).not.toContainEqual(expect.objectContaining({ id: created.id }));
       await admin.patch(`/api/admin/categories/${created.id}`).send({ name: 'x' }).expect(404);
+    });
+
+    it('derives a unique slug from the name, keeps it on rename, and takes a description', async () => {
+      const word = randomUUID().slice(0, 8);
+      const { body: line } = await admin.post('/api/admin/categories').send({ name: `Calm ${word}!`, description: ' Slow mornings. ' }).expect(201);
+      expect(line).toMatchObject({ slug: `calm-${word}`, description: 'Slow mornings.' });
+      await admin.post('/api/admin/categories').send({ name: unique('Other'), slug: `calm-${word}` }).expect(409);
+      const renamed = await admin.patch(`/api/admin/categories/${line.id}`).send({ name: `Flow ${word}`, description: null }).expect(200);
+      expect(renamed.body).toMatchObject({ slug: `calm-${word}`, description: null });
+      const { body: other } = await admin.post('/api/admin/categories').send({ name: unique('Pulse') }).expect(201);
+      await admin.patch(`/api/admin/categories/${other.id}`).send({ slug: `calm-${word}` }).expect(409);
+      await admin.patch(`/api/admin/categories/${other.id}`).send({ slug: 'Bad Slug' }).expect(400);
+      await admin.post('/api/admin/categories').send({ name: '***' }).expect(400);
     });
 
     it('refuses a blank or duplicate name', async () => {
@@ -167,7 +180,7 @@ describe('Admin catalog', () => {
     const c = await type('Colour', ['Red']);
     const { body: product } = await admin
       .post('/api/admin/products')
-      .send({ name: 'Basic tee', description: 'Cotton', categoryId: category.id, price: 150_000, optionTypeIds: [s.id, c.id] })
+      .send({ name: 'Basic tee', slug: `basic-tee-${randomUUID().slice(0, 8)}`, type: 'Tee', description: 'Cotton', categoryId: category.id, price: 150_000, optionTypeIds: [s.id, c.id] })
       .expect(201);
     return {
       product,
@@ -182,7 +195,10 @@ describe('Admin catalog', () => {
       expect(product).toEqual({
         id: expect.any(String),
         name: 'Basic tee',
+        slug: expect.stringMatching(/^basic-tee-/),
+        type: 'Tee',
         description: 'Cotton',
+        specs: null,
         categoryId: expect.any(String),
         price: 150_000,
         archived: false,
@@ -202,11 +218,26 @@ describe('Admin catalog', () => {
       expect(list.body).toContainEqual(expect.objectContaining({ id: product.id, name: 'Premium tee' }));
     });
 
+    it('derives a unique Product slug from the name, and takes a type and specs', async () => {
+      const { product } = await catalog();
+      const word = randomUUID().slice(0, 8);
+      const body = { name: `Cloud Runner ${word}`, type: 'Slip-on', description: 'd', specs: ' Weight 300 g ', categoryId: product.categoryId, price: 1000, optionTypeIds: [] };
+      const { body: made } = await admin.post('/api/admin/products').send(body).expect(201);
+      expect(made).toMatchObject({ slug: `cloud-runner-${word}`, type: 'Slip-on', specs: 'Weight 300 g' });
+      await admin.post('/api/admin/products').send(body).expect(409);
+      await admin.post('/api/admin/products').send({ ...body, slug: `custom-slug-${word}` }).expect(201);
+      const { body: edited } = await admin.patch(`/api/admin/products/${made.id}`).send({ name: 'Renamed', type: 'Sneakers', specs: null }).expect(200);
+      expect(edited).toMatchObject({ slug: made.slug, type: 'Sneakers', specs: null });
+      await admin.patch(`/api/admin/products/${made.id}`).send({ slug: product.slug }).expect(409);
+    });
+
     it('refuses an invalid Product', async () => {
       const { product } = await catalog();
-      const valid = { name: 'Tee', description: '', categoryId: product.categoryId, price: 1000, optionTypeIds: [] };
+      const valid = { name: 'Tee', type: 'Tee', description: '', categoryId: product.categoryId, price: 1000, optionTypeIds: [] };
       for (const bad of [
         { ...valid, name: ' ' },
+        { ...valid, type: ' ' },
+        { ...valid, slug: 'Not A Slug' },
         { ...valid, price: -1 },
         { ...valid, price: 1000.5 },
         { ...valid, price: '1000' },
@@ -373,9 +404,11 @@ describe('Storefront', () => {
 
   type VariantSeed = { stock?: number; price?: number | null; archived?: boolean; values?: string[] };
   // Fixtures go straight to the database; the Admin API that writes them is covered above.
-  const product = async (categoryId: string, name: string, opts: { price?: number; archived?: boolean; types?: string[]; variants?: VariantSeed[] } = {}) =>
+  const product = async (categoryId: string, name: string, opts: { price?: number; type?: string; archived?: boolean; types?: string[]; variants?: VariantSeed[] } = {}) =>
     prisma.product.create({
       data: {
+        slug: randomUUID(),
+        type: opts.type ?? 'Tee',
         name,
         description: `About ${name}`,
         categoryId,
@@ -393,7 +426,7 @@ describe('Storefront', () => {
         },
       },
     });
-  const category = () => prisma.category.create({ data: { name: `Cat ${tag()}` } });
+  const category = () => prisma.category.create({ data: { name: `Cat ${tag()}`, slug: randomUUID() } });
 
   it('lists a Category\'s Products on sale, newest first, a page at a time', async () => {
     const cat = await category();
@@ -408,8 +441,8 @@ describe('Storefront', () => {
     const { body: first } = await t.http().get(`/api/products?categoryId=${cat.id}&pageSize=2`).expect(200);
     expect(first).toEqual({
       items: [
-        { id: c.id, name: 'Tee C', categoryId: cat.id, fromPrice: 100_000, inStock: true, image: null },
-        { id: b.id, name: 'Tee B', categoryId: cat.id, fromPrice: 90_000, inStock: true, image: null },
+        { id: c.id, name: 'Tee C', slug: c.slug, type: 'Tee', categoryId: cat.id, category: { name: cat.name, slug: cat.slug }, fromPrice: 100_000, inStock: true, image: null },
+        { id: b.id, name: 'Tee B', slug: b.slug, type: 'Tee', categoryId: cat.id, category: { name: cat.name, slug: cat.slug }, fromPrice: 90_000, inStock: true, image: null },
       ],
       total: 3,
       page: 1,
@@ -418,6 +451,32 @@ describe('Storefront', () => {
     const { body: second } = await t.http().get(`/api/products?categoryId=${cat.id}&pageSize=2&page=2`).expect(200);
     expect(second.items.map((p: { id: string }) => p.id)).toEqual([a.id]);
     await t.http().get('/api/products?pageSize=0').expect(400);
+  });
+
+  it("filters by the Line's slug and the Product type, and sorts by newest, price and relevance", async () => {
+    const calm = await category();
+    const flow = await category();
+    const word = `zr${tag()}`;
+    const contains = await product(calm.id, `Soft ${word} clog`, { price: 300_000, type: 'Slip-on' });
+    const starts = await product(calm.id, `${word} runner`, { price: 200_000, type: 'Sneakers' });
+    const startsLater = await product(calm.id, `${word} walker`, { price: 100_000, type: 'Sneakers' });
+    await product(flow.id, `${word} elsewhere`, { type: 'Sneakers' });
+    const ids = async (query: string) => ((await t.http().get(`/api/products?${query}`).expect(200)).body.items as { id: string }[]).map((p) => p.id);
+
+    expect(await ids(`categorySlug=${calm.slug}`)).toEqual([startsLater.id, starts.id, contains.id]);
+    expect(await ids(`categorySlug=${calm.slug}&type=SNEAKERS`)).toEqual([startsLater.id, starts.id]);
+    expect(await ids(`categorySlug=${calm.slug}&type=slip-on`)).toEqual([contains.id]);
+    expect(await ids('categorySlug=no-such-line')).toEqual([]);
+    expect(await ids(`categorySlug=${calm.slug}&sort=price_asc`)).toEqual([startsLater.id, starts.id, contains.id]);
+    expect(await ids(`categorySlug=${calm.slug}&sort=price_desc`)).toEqual([contains.id, starts.id, startsLater.id]);
+    // Names starting with the query first (newest first), then the others.
+    expect(await ids(`categorySlug=${calm.slug}&q=${word}&sort=relevance`)).toEqual([startsLater.id, starts.id, contains.id]);
+    // Paging runs across the two groups.
+    expect(await ids(`categorySlug=${calm.slug}&q=${word}&sort=relevance&pageSize=2&page=2`)).toEqual([contains.id]);
+    expect(await ids(`categorySlug=${calm.slug}&q=${word}&sort=relevance&pageSize=1&page=2`)).toEqual([starts.id]);
+    // Without q, relevance is newest.
+    expect(await ids(`categorySlug=${calm.slug}&sort=relevance`)).toEqual([startsLater.id, starts.id, contains.id]);
+    await t.http().get('/api/products?sort=cheapest').expect(400);
   });
 
   it('searches Product names case-insensitively, never showing Archived ones', async () => {
@@ -483,8 +542,11 @@ describe('Storefront', () => {
     expect(body).toEqual({
       id: p.id,
       name: 'Hoodie',
+      slug: p.slug,
+      type: 'Tee',
       description: 'About Hoodie',
-      category: { id: cat.id, name: cat.name },
+      specs: null,
+      category: { id: cat.id, name: cat.name, slug: cat.slug, description: null },
       images: [],
       optionTypes: [{ id: size.id, name: size.name, values: [{ id: s, value: 'S' }, { id: m, value: 'M' }] }],
       variants: expect.arrayContaining([
@@ -494,15 +556,20 @@ describe('Storefront', () => {
     });
     expect(body.variants).toHaveLength(2);
 
+    // The same Product by its slug.
+    const bySlug = await t.http().get(`/api/products/${p.slug}`).expect(200);
+    expect(bySlug.body).toEqual(body);
+
     const archived = await product(cat.id, 'Gone', { archived: true });
     await t.http().get(`/api/products/${archived.id}`).expect(404);
+    await t.http().get(`/api/products/${archived.slug}`).expect(404);
     await t.http().get('/api/products/nope').expect(404);
   });
 
   it('lists Categories and Option types to Guests', async () => {
     const cat = await category();
     const { body: cats } = await t.http().get('/api/categories').expect(200);
-    expect(cats).toContainEqual({ id: cat.id, name: cat.name });
+    expect(cats).toContainEqual({ id: cat.id, name: cat.name, slug: cat.slug, description: null });
     const type = await prisma.optionType.create({ data: { name: `Fit ${tag()}`, values: { create: [{ value: 'Slim' }] } }, include: { values: true } });
     const { body: types } = await t.http().get('/api/option-types').expect(200);
     expect(types).toContainEqual({ id: type.id, name: type.name, values: [{ id: type.values[0].id, value: 'Slim' }] });

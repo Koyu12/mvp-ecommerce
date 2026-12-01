@@ -116,10 +116,10 @@ describe('OpenAPI document', () => {
   };
   // A Product on sale with one Variant of one Option value, all fresh.
   const fixture = async (stock = 10) => {
-    const category = await prisma.category.create({ data: { name: `Cat ${randomUUID()}` } });
+    const category = await prisma.category.create({ data: { name: `Cat ${randomUUID()}`, slug: randomUUID() } });
     const size = await prisma.optionType.create({ data: { name: `Size ${randomUUID()}`, values: { create: { value: 'M' } } }, include: { values: true } });
     const product = await prisma.product.create({
-      data: {
+      data: { slug: randomUUID(), type: 'Tee',
         name: 'Tee',
         description: 'A tee',
         categoryId: category.id,
@@ -138,7 +138,7 @@ describe('OpenAPI document', () => {
     const c = await customer();
     const tee = await variant();
     await c.a.post('/api/cart/items').send({ variantId: tee.id, quantity: 2 }).expect(200);
-    const { body } = await c.a.post('/api/orders').set('Idempotency-Key', randomUUID()).send({ addressId: c.address.id }).expect(201);
+    const { body } = await c.a.post('/api/orders').set('Idempotency-Key', randomUUID()).send({ addressId: c.address.id, paymentMethod: 'qris' }).expect(201);
     if (status !== 'pending_payment') {
       const shipped = status === 'shipped' ? { courier: 'JNE', trackingNumber: 'JNE1', shippedAt: new Date() } : {};
       await prisma.order.update({ where: { id: body.id }, data: { status, ...shipped } });
@@ -150,6 +150,12 @@ describe('OpenAPI document', () => {
   const once = <T>(make: () => Promise<T>) => {
     let value: Promise<T> | undefined;
     return () => (value ??= make());
+  };
+  // A Guest: an anonymous session (ADR 0005).
+  const guestSession = async () => {
+    const a = request.agent(t.app.getHttpServer());
+    await a.post('/api/auth/sign-in/anonymous').set('Origin', ORIGIN).set('X-Forwarded-For', ip()).expect(200);
+    return a;
   };
   const theAdmin = once(admin);
   const theCustomer = once(customer);
@@ -168,11 +174,24 @@ describe('OpenAPI document', () => {
     const guest = () => t.http();
     return [
       // Checkout
-      { route: 'POST /api/orders', run: async () => { const c = await customer(); const v = await variant(); await c.a.post('/api/cart/items').send({ variantId: v.id, quantity: 1 }); return c.a.post('/api/orders').set('Idempotency-Key', randomUUID()).send({ addressId: c.address.id }); } },
-      { route: 'POST /api/orders', run: async () => { const c = await customer(); return c.a.post('/api/orders').send({ addressId: c.address.id }); } },
-      { route: 'POST /api/orders', run: async () => { const c = await customer(); return c.a.post('/api/orders').set('Idempotency-Key', randomUUID()).send({ addressId: 'nope' }); } },
-      { route: 'POST /api/orders', run: async () => { const c = await customer(); const v = await variant(1); await c.a.post('/api/cart/items').send({ variantId: v.id, quantity: 1 }); await prisma.variant.update({ where: { id: v.id }, data: { stock: 0 } }); return c.a.post('/api/orders').set('Idempotency-Key', randomUUID()).send({ addressId: c.address.id }); } },
-      { route: 'POST /api/orders', run: async () => { const c = await customer(); const v = await variant(); await c.a.post('/api/cart/items').send({ variantId: v.id, quantity: 1 }); t.payments.failNext = 1; return c.a.post('/api/orders').set('Idempotency-Key', randomUUID()).send({ addressId: c.address.id }); } },
+      { route: 'POST /api/orders', run: async () => { const c = await customer(); const v = await variant(); await c.a.post('/api/cart/items').send({ variantId: v.id, quantity: 1 }); return c.a.post('/api/orders').set('Idempotency-Key', randomUUID()).send({ addressId: c.address.id, paymentMethod: 'qris' }); } },
+      { route: 'POST /api/orders', run: async () => { const c = await customer(); return c.a.post('/api/orders').send({ addressId: c.address.id, paymentMethod: 'qris' }); } },
+      { route: 'POST /api/orders', run: async () => { const c = await customer(); return c.a.post('/api/orders').set('Idempotency-Key', randomUUID()).send({ addressId: 'nope', paymentMethod: 'qris' }); } },
+      { route: 'POST /api/orders', run: async () => { const c = await customer(); const v = await variant(1); await c.a.post('/api/cart/items').send({ variantId: v.id, quantity: 1 }); await prisma.variant.update({ where: { id: v.id }, data: { stock: 0 } }); return c.a.post('/api/orders').set('Idempotency-Key', randomUUID()).send({ addressId: c.address.id, paymentMethod: 'qris' }); } },
+      { route: 'POST /api/orders', run: async () => { const c = await customer(); const v = await variant(); await c.a.post('/api/cart/items').send({ variantId: v.id, quantity: 1 }); t.payments.failNext = 1; return c.a.post('/api/orders').set('Idempotency-Key', randomUUID()).send({ addressId: c.address.id, paymentMethod: 'qris' }); } },
+      { route: 'POST /api/orders', run: async () => { const g = await guestSession(); const v = await variant(); await g.post('/api/cart/items').send({ variantId: v.id, quantity: 1 }); return g.post('/api/orders').set('Idempotency-Key', randomUUID()).send({ address: ADDRESS, email: 'guest@example.com', phone: '0812', paymentMethod: 'va' }); } },
+      // Track order
+      { route: 'POST /api/orders/track', run: async () => { const o = await order(); return guest().post('/api/orders/track').set('X-Forwarded-For', ip()).send({ number: o.number, contact: '0812' }); } },
+      { route: 'POST /api/orders/track', run: () => guest().post('/api/orders/track').set('X-Forwarded-For', ip()).send({ number: 'RK-000000-0000' }) },
+      { route: 'POST /api/orders/track', run: () => guest().post('/api/orders/track').set('X-Forwarded-For', ip()).send({ number: 'RK-000000-0000', contact: '0812' }) },
+      {
+        route: 'POST /api/orders/track',
+        run: async () => {
+          const from = ip();
+          for (let i = 0; i < 10; i++) await guest().post('/api/orders/track').set('X-Forwarded-For', from).send({ number: `RK-${i}`, contact: '0812' });
+          return guest().post('/api/orders/track').set('X-Forwarded-For', from).send({ number: 'RK-x', contact: '0812' });
+        },
+      },
       // The Customer's Orders
       { route: 'GET /api/orders', run: async () => (await order()).a.get('/api/orders') },
       { route: 'GET /api/orders/{id}', run: async () => { const o = await order('shipped'); return o.a.get(`/api/orders/${o.id}`); } },
@@ -215,11 +234,11 @@ describe('OpenAPI document', () => {
     const GET = async (url: string) => (await theAdmin()).get(url);
     const send = async (method: 'post' | 'patch', url: string, body: object = {}) => (await theAdmin())[method](url).send(body);
     const DELETE = async (url: string) => (await theAdmin()).delete(url);
-    const newCategory = () => prisma.category.create({ data: name() });
+    const newCategory = () => prisma.category.create({ data: { ...name(), slug: randomUUID() } });
     const newOptionType = () => prisma.optionType.create({ data: name() });
     const newProductBody = async () => {
       const f = await fixture();
-      return { name: 'Tee', description: 'x', categoryId: f.category.id, price: 5000, optionTypeIds: [f.size.id] };
+      return { name: `Tee ${randomUUID()}`, type: 'Tee', description: 'x', categoryId: f.category.id, price: 5000, optionTypeIds: [f.size.id] };
     };
     const sku = () => `SKU-${randomUUID()}`;
     return [
@@ -229,7 +248,7 @@ describe('OpenAPI document', () => {
       { route: 'POST /api/admin/categories', run: () => send('post', '/api/admin/categories') },
       { route: 'POST /api/admin/categories', run: async () => send('post', '/api/admin/categories', await newCategory()) },
       { route: 'PATCH /api/admin/categories/{id}', run: async () => send('patch', `/api/admin/categories/${(await newCategory()).id}`, name()) },
-      { route: 'PATCH /api/admin/categories/{id}', run: () => send('patch', '/api/admin/categories/nope') },
+      { route: 'PATCH /api/admin/categories/{id}', run: () => send('patch', '/api/admin/categories/nope', { slug: 'Bad Slug' }) },
       { route: 'PATCH /api/admin/categories/{id}', run: () => send('patch', '/api/admin/categories/nope', name()) },
       { route: 'PATCH /api/admin/categories/{id}', run: async () => send('patch', `/api/admin/categories/${(await newCategory()).id}`, await newCategory()) },
       { route: 'DELETE /api/admin/categories/{id}', run: async () => DELETE(`/api/admin/categories/${(await newCategory()).id}`) },
@@ -272,6 +291,7 @@ describe('OpenAPI document', () => {
       { route: 'GET /api/admin/products', run: async () => { await fixture(); return GET('/api/admin/products'); } },
       { route: 'POST /api/admin/products', run: async () => send('post', '/api/admin/products', await newProductBody()) },
       { route: 'POST /api/admin/products', run: () => send('post', '/api/admin/products') },
+      { route: 'POST /api/admin/products', run: async () => send('post', '/api/admin/products', { ...(await newProductBody()), slug: (await fixture()).product.slug }) },
       { route: 'GET /api/admin/products/{id}', run: async () => GET(`/api/admin/products/${(await fixture()).product.id}`) },
       { route: 'GET /api/admin/products/{id}', run: () => GET('/api/admin/products/nope') },
       { route: 'PATCH /api/admin/products/{id}', run: async () => send('patch', `/api/admin/products/${(await fixture()).product.id}`, { name: 'Renamed', archived: false }) },
@@ -305,9 +325,12 @@ describe('OpenAPI document', () => {
       { route: 'GET /api/categories', run: async () => { await fixture(); return guest().get('/api/categories'); } },
       { route: 'GET /api/option-types', run: async () => { await fixture(); return guest().get('/api/option-types'); } },
       { route: 'GET /api/products', run: async () => guest().get(`/api/products?categoryId=${(await fixture()).category.id}`) },
+      { route: 'GET /api/products', run: async () => guest().get(`/api/products?categorySlug=${(await fixture()).category.slug}&type=tee&sort=relevance&q=te`) },
+      { route: 'GET /api/products', run: () => guest().get('/api/products?sort=cheapest') },
       { route: 'GET /api/products', run: () => guest().get('/api/products?page=0') },
-      { route: 'GET /api/products/{id}', run: async () => guest().get(`/api/products/${(await fixture()).product.id}`) },
-      { route: 'GET /api/products/{id}', run: () => guest().get('/api/products/nope') },
+      { route: 'GET /api/products/{idOrSlug}', run: async () => guest().get(`/api/products/${(await fixture()).product.id}`) },
+      { route: 'GET /api/products/{idOrSlug}', run: async () => guest().get(`/api/products/${(await fixture()).product.slug}`) },
+      { route: 'GET /api/products/{idOrSlug}', run: () => guest().get('/api/products/nope') },
     ];
   };
 
@@ -319,6 +342,7 @@ describe('OpenAPI document', () => {
       { route: 'GET /api/addresses', run: async () => (await me()).get('/api/addresses') },
       { route: 'POST /api/addresses', run: async () => (await me()).post('/api/addresses').send(ADDRESS) },
       { route: 'POST /api/addresses', run: async () => (await me()).post('/api/addresses').send({}) },
+      { route: 'POST /api/addresses', run: async () => (await guestSession()).post('/api/addresses').send(ADDRESS) },
       { route: 'GET /api/addresses/{id}', run: async () => (await me()).get(`/api/addresses/${await newAddress()}`) },
       { route: 'GET /api/addresses/{id}', run: async () => (await me()).get('/api/addresses/nope') },
       { route: 'PATCH /api/addresses/{id}', run: async () => (await me()).patch(`/api/addresses/${await newAddress()}`).send({ city: 'Bandung', line2: '' }) },

@@ -1,0 +1,191 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bantuan — Raku</title>
+<link rel="icon" href="../assets/logo/logo-mark.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../assets/design-tokens.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@3.19.0/dist/tabler-icons.min.css">
+<link rel="stylesheet" href="../assets/components.css">
+<link rel="stylesheet" href="../assets/layout.css">
+<script src="../assets/nav.js" defer></script>
+<style>
+  /* page layout: Help */
+  .mega-grid { grid-template-columns: repeat(2, 1fr) 1.3fr; } /* Brand column removed (one brand). Move to layout.css when every page is updated */
+  .help { max-width: 760px; }
+  .help section { padding-top: var(--space-2xl); }
+  .help h1 { font-size: var(--text-h1); margin: var(--space-sm) 0 0; }
+  .help h2 { font-size: var(--text-h2); margin: 0 0 var(--space-sm); }
+  .help p { margin: 0 0 var(--space-md); font-size: var(--text-body); }
+  .crumbs { font-size: var(--text-caption); color: var(--text-secondary); padding: var(--space-md) 0 0; display: flex; gap: var(--space-xs); }
+  .crumbs a { text-decoration: none; }
+  .help .lede { color: var(--text-secondary); max-width: 52ch; }
+  .help p.note { font-size: var(--text-small); }
+  .help-tabs { display: flex; gap: var(--space-lg); overflow-x: auto; overflow-y: hidden; scrollbar-width: none; border-bottom: 1px solid var(--border); margin-top: var(--space-lg); }
+  .help-tabs a { text-decoration: none; padding: var(--space-sm) 0; min-height: 44px; display: inline-flex; align-items: center; white-space: nowrap; color: var(--text-secondary); border-bottom: 2px solid transparent; margin-bottom: -1px; font-size: var(--text-small); transition: color 150ms ease, border-color 150ms ease; }
+  @media (hover: hover) and (pointer: fine) { .help-tabs a:hover { color: var(--text-primary); border-color: var(--color-ink); } }
+  .steps { list-style: none; margin: 0 0 var(--space-md); padding: 0; display: grid; gap: var(--space-sm); counter-reset: s; }
+  .steps li { counter-increment: s; display: grid; grid-template-columns: 28px 1fr; gap: var(--space-sm); font-size: var(--text-small); }
+  .steps li::before { content: counter(s); font-weight: var(--weight-medium); }
+  .tbl { width: 100%; border-collapse: collapse; font-size: var(--text-small); margin: var(--space-md) 0; }
+  .tbl th, .tbl td { text-align: left; padding: var(--space-sm) var(--space-sm) var(--space-sm) 0; border-bottom: 1px solid var(--border); }
+  .tbl th { font-weight: var(--weight-medium); border-bottom-color: var(--color-ink); }
+  .note { font-size: var(--text-small); color: var(--text-secondary); }
+  details { border-top: 1px solid var(--border); }
+  details:last-of-type { border-bottom: 1px solid var(--border); }
+  summary { font-size: var(--text-body); list-style: none; cursor: pointer; padding: var(--space-md) 0; display: flex; justify-content: space-between; align-items: center; gap: var(--space-md); font-weight: var(--weight-medium); min-height: 44px; }
+  summary::-webkit-details-marker { display: none; }
+  summary::after { content: "+"; font-weight: var(--weight-regular); font-size: 20px; flex: none; }
+  details[open] summary::after { content: "−"; }
+  details > div { padding-bottom: var(--space-md); font-size: var(--text-small); color: var(--text-secondary); max-width: 60ch; }
+  .contact { background: var(--bg-surface); padding: var(--space-xl) var(--space-lg); display: grid; gap: var(--space-md); }
+  .contact h2 { margin: 0; }
+  .contact .row { display: flex; gap: var(--space-lg); flex-wrap: wrap; align-items: center; }
+  .contact .row a:not(.btn) { font-size: var(--text-small); text-decoration: underline; text-underline-offset: 6px; text-decoration-thickness: 1px; }
+  .contact .btn { text-decoration: none; }
+</style>
+</head>
+<body>
+
+<header class="header site-header">
+  <button class="menu" aria-label="Menu"><i class="ti ti-menu-2" aria-hidden="true"></i></button>
+  <a href="home.html" aria-label="Raku, beranda"><img src="../assets/logo/logo-wordmark.svg" alt="" height="26"></a>
+  <nav aria-label="Utama">
+    <div class="nav-item has-mega">
+      <button class="nav-link" aria-expanded="false" aria-controls="mega-shop">Shop <i class="ti ti-chevron-down" aria-hidden="true"></i></button>
+      <div class="mega" id="mega-shop" hidden>
+        <div class="wrap mega-grid">
+          <div><h3>Lini</h3><ul><li><a href="catalog.html?line=calm">Calm</a></li><li><a href="catalog.html?line=flow">Flow</a></li><li><a href="catalog.html?line=pulse">Pulse</a></li></ul></div>
+          <div><h3>Kategori</h3><ul><li><a href="#">Sneakers</a></li><li><a href="#">Running</a></li><li><a href="#">Loafer & derby</a></li><li><a href="#">Boots</a></li><li><a href="#">Sandal</a></li></ul></div>
+          <a class="mega-feature" href="catalog.html?line=all"><b>Semua sepatu</b><span class="muted">Lihat seluruh koleksi <i class="ti ti-arrow-right" aria-hidden="true"></i></span></a>
+        </div>
+      </div>
+    </div>
+    <div class="nav-item"><a class="nav-link" href="story.html">Our Story</a></div>
+    <div class="nav-item"><a class="nav-link" href="help.html">Help</a></div>
+  </nav>
+  <div class="icons">
+    <a href="#" aria-label="Cari"><i class="ti ti-search" aria-hidden="true"></i></a>
+    <a href="auth.html" class="acct" aria-label="Akun"><i class="ti ti-user" aria-hidden="true"></i></a>
+    <a href="#" aria-label="Keranjang, 0 barang"><i class="ti ti-shopping-bag" aria-hidden="true"></i></a>
+  </div>
+</header>
+
+<div class="mnav" id="mnav" hidden>
+  <div class="mnav-panel" role="dialog" aria-modal="true" aria-label="Menu">
+    <div class="mnav-head"><img src="../assets/logo/logo-wordmark.svg" alt="Raku" height="24"><button id="mnav-close" aria-label="Tutup menu"><i class="ti ti-x" aria-hidden="true"></i></button></div>
+    <details open><summary>Shop</summary><ul>
+      <li><a href="catalog.html?line=calm">Calm</a></li><li><a href="catalog.html?line=flow">Flow</a></li><li><a href="catalog.html?line=pulse">Pulse</a></li><li><a class="big" href="catalog.html?line=all">Semua sepatu</a></li>
+    </ul></details>
+    <a class="big" href="story.html">Our Story</a>
+    <a class="big" href="help.html">Help</a>
+    <hr>
+    <div class="sub"><a href="auth.html"><i class="ti ti-user" aria-hidden="true"></i>Masuk / daftar</a><a href="#"><i class="ti ti-package" aria-hidden="true"></i>Cek pesanan</a><a href="#"><i class="ti ti-brand-whatsapp" aria-hidden="true"></i>Chat WhatsApp</a></div>
+  </div>
+</div>
+
+<main class="wrap">
+<!-- DRAFT: seluruh isi kebijakan di halaman ini (hari tukar, jam potong kirim, kurir, tempat produksi) masih draf dan belum dikonfirmasi. -->
+  <div class="help">
+    <nav class="crumbs" aria-label="Breadcrumb"><a href="home.html">Beranda</a><span aria-hidden="true">/</span><span aria-current="page">Bantuan</span></nav>
+    <h1>Bantuan.</h1>
+    <p class="lede" style="margin-top: var(--space-sm);">Jawaban cepat soal ukuran, pengiriman, dan tukar. Belum ketemu? Chat kami.</p>
+    <nav class="help-tabs" aria-label="Topik bantuan">
+      <a href="#ukuran">Ukuran</a><a href="#pengiriman">Pengiriman</a><a href="#tukar">Tukar ukuran</a><a href="#pembayaran">Pembayaran</a><a href="#faq">FAQ</a><a href="#kontak">Hubungi</a>
+    </nav>
+
+    <section id="ukuran">
+      <h2>Panduan ukuran</h2>
+      <p class="lede">Ukur kakimu sore hari, saat kaki paling lebar.</p>
+      <ol class="steps">
+        <li><span>Berdiri di atas kertas, dengan tumit menempel ke dinding.</span></li>
+        <li><span>Tandai ujung jari kaki yang paling panjang.</span></li>
+        <li><span>Ukur jarak dari dinding ke tanda itu, lalu cocokkan dengan tabel.</span></li>
+      </ol>
+      <table class="tbl">
+        <thead><tr><th>EU</th><th>US (pria)</th><th>UK</th><th>Panjang kaki</th></tr></thead>
+        <tbody>
+          <tr><td>39</td><td>6</td><td>6</td><td>24,5 cm</td></tr>
+          <tr><td>40</td><td>7</td><td>7</td><td>25,5 cm</td></tr>
+          <tr><td>41</td><td>7,5</td><td>7,5</td><td>26 cm</td></tr>
+          <tr><td>42</td><td>8,5</td><td>8,5</td><td>27 cm</td></tr>
+          <tr><td>43</td><td>9,5</td><td>9,5</td><td>28 cm</td></tr>
+          <tr><td>44</td><td>10</td><td>10</td><td>28,5 cm</td></tr>
+        </tbody>
+      </table>
+      <!-- placeholder: tabel ukuran umum, belum ukuran sungguhan produk Raku -->
+      <p class="note">Kalau di antara dua ukuran, pilih yang lebih besar.</p>
+    </section>
+
+    <section id="pengiriman">
+      <h2>Pengiriman</h2>
+      <p>Pesanan dikirim dari Jakarta di hari yang sama untuk pembayaran sebelum 15:00. Ongkir dan estimasi tiba muncul saat checkout.</p>
+      <table class="tbl">
+        <thead><tr><th>Kurir</th><th>Estimasi</th></tr></thead>
+        <tbody>
+          <tr><td>JNE REG</td><td>2–3 hari</td></tr>
+          <tr><td>J&amp;T EZ</td><td>2–3 hari</td></tr>
+          <tr><td>SiCepat BEST</td><td>1–2 hari</td></tr>
+          <tr><td>GoSend Same Day</td><td>Hari ini, dalam kota</td></tr>
+        </tbody>
+      </table>
+      <p class="note">Nomor resi dikirim lewat email dan muncul di halaman pesananmu. Ongkir mulai Rp 12.000.</p>
+    </section>
+
+    <section id="tukar">
+      <h2>Tukar ukuran</h2>
+      <p>Ukuran nggak pas? Tukar dalam 7 hari setelah sepatu sampai. Sepatu masih baru dan box lengkap.</p>
+      <ol class="steps">
+        <li><span>Chat kami di WhatsApp dan sebut nomor pesanan (contoh: RK-261127-0042).</span></li>
+        <li><span>Kirim sepatu ke alamat yang kami berikan.</span></li>
+        <li><span>Begitu sepatu kami terima, kami kirim ukuran yang baru.</span></li>
+      </ol>
+      <!-- TODO: siapa yang menanggung ongkir tukar belum diputuskan -->
+      <p class="note">Kalau ukuran yang kamu mau sedang habis, kami kabari.</p>
+    </section>
+
+    <section id="pembayaran">
+      <h2>Pembayaran</h2>
+      <p>Bayar dengan QRIS, GoPay, OVO, DANA, ShopeePay, Virtual Account, atau kartu. Selesaikan pembayaran sebelum batas waktu yang tampil di halaman pembayaran.</p>
+    </section>
+
+    <section id="faq">
+      <h2>Pertanyaan yang sering muncul</h2>
+      <details><summary>Bagaimana cek pesananku?</summary><div><p style="margin:0;">Masuk ke <a href="account.html">akunmu</a> lalu buka Pesanan. Di sana kamu bisa lihat status pembayaran, pengiriman, dan nomor resi.</p></div></details>
+      <details><summary>Kapan sepatuku dikirim?</summary><div><p style="margin:0;">Pembayaran sebelum 15:00 dikirim di hari yang sama. Setelah itu, keesokan harinya.</p></div></details>
+      <details><summary>Aku ragu di antara dua ukuran.</summary><div><p style="margin:0;">Pilih yang lebih besar. Kalau masih ragu, chat kami dan sebut ukuran kakimu. Kalau tetap nggak pas, kamu bisa tukar dalam 7 hari.</p></div></details>
+      <details><summary>Sepatunya dirancang dan dibuat di mana?</summary><div><p style="margin:0;">Raku merancang sepatunya sendiri, dan dibuat di Indonesia. Kalau ada yang mau kamu tahu soal bahan atau pembuatannya, tanya saja.</p></div></details>
+      <details><summary>Kenapa nggak ada diskon?</summary><div><p style="margin:0;">Kami pilih satu harga yang jujur. Tanpa hitung mundur, tanpa promo yang bikin buru-buru.</p></div></details>
+    </section>
+
+    <section id="kontak" style="padding-bottom: var(--space-2xl);">
+      <div class="contact">
+        <h2>Belum ketemu jawabannya?</h2>
+        <p style="margin:0;" class="muted">Kami bisa dihubungi lewat WhatsApp, Instagram, atau email.</p>
+        <div class="row">
+          <a class="btn btn-primary" href="#"><i class="ti ti-brand-whatsapp" aria-hidden="true" style="margin-right: 8px;"></i>Chat WhatsApp</a>
+          <a href="#">Instagram</a><a href="#">Email</a>
+        </div>
+      </div>
+    </section>
+  </div>
+</main>
+
+<footer>
+  <div class="wrap">
+    <div class="foot">
+      <div class="stack" style="gap: var(--space-md); align-content: start;">
+        <img src="../assets/logo/logo-wordmark.svg" alt="Raku" height="32" style="justify-self: start;">
+        <p class="muted" style="margin: 0; max-width: 32ch;">Pilih pas. Jalan santai.</p>
+        <div class="pay" aria-label="Metode pembayaran"><span>QRIS</span><span>GoPay</span><span>OVO</span><span>DANA</span><span>ShopeePay</span><span>Virtual Account</span><span>Kartu</span></div>
+      </div>
+      <div><h3>Belanja</h3><ul><li><a href="catalog.html?line=calm">Calm</a></li><li><a href="catalog.html?line=flow">Flow</a></li><li><a href="catalog.html?line=pulse">Pulse</a></li></ul></div>
+      <div><h3>Bantuan</h3><ul><li><a href="#">Cek pesanan</a></li><li><a href="help.html#ukuran">Panduan ukuran</a></li><li><a href="help.html#pengiriman">Pengiriman</a></li><li><a href="help.html#tukar">Tukar ukuran</a></li><li><a href="help.html#faq">FAQ</a></li></ul></div>
+      <div><h3>Hubungi</h3><ul><li><a href="#"><i class="ti ti-brand-whatsapp" aria-hidden="true"></i> WhatsApp</a></li><li><a href="#"><i class="ti ti-brand-instagram" aria-hidden="true"></i> Instagram</a></li><li><a href="#"><i class="ti ti-mail" aria-hidden="true"></i> Email</a></li></ul></div>
+    </div>
+    <div class="legal caption"><span>© 2026 Raku</span><span><a href="#">Privasi</a> · <a href="#">Syarat</a></span></div>
+  </div>
+</footer>
+</body>
+</html>

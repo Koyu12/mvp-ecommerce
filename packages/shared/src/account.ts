@@ -12,9 +12,13 @@ export const AddressInput = z.object({
   phone: required(30),
   line1: required(200),
   line2: optional(200).optional(),
+  // District (kecamatan). Optional so Addresses saved before it existed stay valid; the storefront form asks for it.
+  district: optional(100).optional(),
   city: required(100),
   region: required(100),
   postalCode: required(20),
+  // A note for the courier.
+  note: optional(300).optional(),
 });
 export type AddressInput = z.input<typeof AddressInput>;
 export const AddressUpdate = AddressInput.partial();
@@ -27,8 +31,10 @@ export const Address = z.object({
   phone: z.string(),
   line1: z.string(),
   line2: z.string().nullable(),
+  district: z.string().nullable(),
   city: z.string(),
   region: z.string(),
   postalCode: z.string(),
+  note: z.string().nullable(),
 });
 export type Address = z.infer<typeof Address>;

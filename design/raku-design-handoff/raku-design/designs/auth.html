@@ -1,0 +1,234 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Masuk — Raku</title>
+<link rel="icon" href="../assets/logo/logo-mark.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../assets/design-tokens.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@3.19.0/dist/tabler-icons.min.css">
+<link rel="stylesheet" href="../assets/components.css">
+<link rel="stylesheet" href="../assets/layout.css">
+<style>
+  /* page layout: Auth (?mode=login|register|forgot) */
+  body { min-height: 100svh; display: flex; flex-direction: column; }
+  .co-header { width: 100%; height: var(--header-height); border-bottom: 1px solid var(--border); display: flex; align-items: center; justify-content: space-between; }
+  .co-header .back { font-size: var(--text-small); text-decoration: none; display: inline-flex; gap: var(--space-xs); align-items: center; min-height: 44px; min-width: 88px; }
+  .co-header .spacer { min-width: 88px; }
+
+  .auth { flex: 1; display: grid; }
+  .auth-img { display: none; background: var(--color-ink) url('../assets/images/auth.jpg') center / cover no-repeat; position: relative; }
+  .auth-img .ph { position: absolute; inset: 0; display: grid; place-items: center; color: var(--color-stone); font-size: var(--text-caption); text-align: center; padding: var(--space-md); }
+  .auth-img blockquote { position: absolute; left: var(--space-2xl); right: var(--space-2xl); bottom: var(--space-2xl); margin: 0; color: var(--color-white); font-family: var(--font-heading); font-weight: var(--heading-weight); letter-spacing: var(--heading-tracking); font-size: var(--text-h2); line-height: 1.15; }
+
+  .auth-main { display: grid; place-items: start center; padding: var(--space-xl) var(--space-md) var(--space-3xl); }
+  .panel { width: 100%; max-width: 400px; display: grid; gap: var(--space-lg); }
+  .panel[hidden], .alert[hidden], .help[hidden], .done[hidden] { display: none; }
+  .panel h1 { font-size: var(--text-h1); margin: 0; }
+  .panel .lead { margin: var(--space-xs) 0 0; color: var(--text-secondary); }
+
+  .tabs { display: grid; grid-template-columns: 1fr 1fr; border-bottom: 1px solid var(--border); }
+  .tabs a { text-align: center; text-decoration: none; padding: var(--space-sm) 0; min-height: 44px; display: grid; place-items: center; color: var(--text-secondary); border-bottom: 2px solid transparent; margin-bottom: -1px; }
+  .tabs a[aria-current] { color: var(--text-primary); border-color: var(--color-ink); font-weight: var(--weight-medium); }
+
+  .btn-block { width: 100%; justify-content: center; }
+  .divider { display: flex; align-items: center; gap: var(--space-md); color: var(--text-secondary); font-size: var(--text-caption); }
+  .divider::before, .divider::after { content: ''; flex: 1; height: 1px; background: var(--border); }
+
+  form { display: grid; gap: var(--space-md); }
+  .field { max-width: none; }
+  .field .opt-label { color: var(--text-secondary); }
+  .label-row { display: flex; justify-content: space-between; align-items: baseline; }
+  .label-row a { font-size: var(--text-small); }
+  .pw { position: relative; }
+  .pw .input { padding-right: 52px; }
+  .pw button { position: absolute; right: 2px; top: 2px; width: 44px; height: 44px; background: none; border: 0; cursor: pointer; color: var(--text-secondary); font-size: 20px; border-radius: var(--radius-input); }
+  .pw button:hover { color: var(--text-primary); }
+
+  .rules { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; font-size: var(--text-caption); color: var(--text-secondary); }
+  .rules li { display: flex; gap: var(--space-xs); align-items: center; }
+  .rules li::before { content: '\25CB'; font-size: 10px; width: 14px; text-align: center; }
+  .rules li.ok { color: var(--success); }
+  .rules li.ok::before { content: '\2713'; font-size: 12px; }
+
+  .agree { display: flex; gap: var(--space-sm); align-items: flex-start; font-size: var(--text-small); color: var(--text-secondary); cursor: pointer; }
+  .agree input { width: 18px; height: 18px; margin: 2px 0 0; accent-color: var(--accent); flex: none; }
+  .agree a { color: var(--text-primary); }
+  .agree.is-error { color: var(--error); }
+
+  .switch { text-align: center; font-size: var(--text-small); color: var(--text-secondary); margin: 0; }
+  .switch a { color: var(--text-primary); font-weight: var(--weight-medium); }
+  .guest { border-top: 1px solid var(--border); padding-top: var(--space-lg); font-size: var(--text-small); color: var(--text-secondary); display: grid; gap: var(--space-xs); }
+  .guest a { color: var(--text-primary); }
+
+  .done { text-align: center; display: grid; gap: var(--space-md); justify-items: center; }
+  .done .icon { width: 56px; height: 56px; border-radius: 50%; background: var(--success-bg); color: var(--success); display: grid; place-items: center; font-size: 28px; }
+  .done p { margin: 0; color: var(--text-secondary); }
+  .done b { color: var(--text-primary); font-weight: var(--weight-medium); }
+
+  @media (min-width: 1024px) {
+    .auth { grid-template-columns: 1fr 1fr; }
+    .auth-img { display: block; }
+    .auth-main { place-items: center; padding: var(--space-2xl); }
+  }
+</style>
+</head>
+<body>
+
+<header class="wrap co-header">
+  <a class="back" href="home.html"><i class="ti ti-arrow-left" aria-hidden="true"></i>Kembali</a>
+  <a href="home.html" aria-label="Raku, beranda"><img src="../assets/logo/logo-wordmark.svg" alt="" height="24"></a>
+  <span class="spacer"></span>
+</header>
+
+<div class="auth">
+  <div class="auth-img" aria-hidden="true">
+    <span class="ph">foto lifestyle · assets/images/auth.jpg</span>
+    <blockquote>Pilih pas.<br>Jalan santai.</blockquote>
+  </div>
+
+  <main class="auth-main">
+    <!-- LOGIN -->
+    <section class="panel" id="login" aria-labelledby="login-title">
+      <div><h1 id="login-title">Halo lagi.</h1><p class="lead">Masuk untuk lihat pesanan dan alamat tersimpan.</p></div>
+      <nav class="tabs" aria-label="Masuk atau daftar"><a href="?mode=login" aria-current="page">Masuk</a><a href="?mode=register">Daftar</a></nav>
+      <button class="btn btn-secondary btn-block" type="button" data-google><i class="ti ti-brand-google" aria-hidden="true"></i>Lanjut dengan Google</button>
+      <div class="divider">atau pakai email</div>
+      <form id="f-login" novalidate>
+        <p class="alert error" id="login-err" role="alert" hidden><i class="ti ti-alert-circle" aria-hidden="true"></i>Email atau password salah. Coba lagi.</p>
+        <div class="field"><label for="l-email">Email</label><input class="input" id="l-email" type="email" autocomplete="email" placeholder="nama@email.com" aria-describedby="l-email-e"><span class="help error" id="l-email-e" hidden></span></div>
+        <div class="field">
+          <div class="label-row"><label for="l-pw">Password</label><a href="?mode=forgot">Lupa password?</a></div>
+          <div class="pw"><input class="input" id="l-pw" type="password" autocomplete="current-password" aria-describedby="l-pw-e"><button type="button" data-toggle="l-pw" aria-label="Tampilkan password" aria-pressed="false"><i class="ti ti-eye" aria-hidden="true"></i></button></div>
+          <span class="help error" id="l-pw-e" hidden></span>
+        </div>
+        <button class="btn btn-primary btn-block" type="submit">Masuk</button>
+      </form>
+      <div class="guest"><span>Belanja tanpa akun juga bisa.</span><span><a href="#">Cek pesanan</a> pakai nomor pesanan dan email.</span></div>
+    </section>
+
+    <!-- REGISTER -->
+    <section class="panel" id="register" aria-labelledby="register-title" hidden>
+      <div><h1 id="register-title">Buat akun.</h1><p class="lead">Checkout lebih cepat, lacak pesanan kapan saja.</p></div>
+      <nav class="tabs" aria-label="Masuk atau daftar"><a href="?mode=login">Masuk</a><a href="?mode=register" aria-current="page">Daftar</a></nav>
+      <button class="btn btn-secondary btn-block" type="button" data-google><i class="ti ti-brand-google" aria-hidden="true"></i>Daftar dengan Google</button>
+      <div class="divider">atau pakai email</div>
+      <form id="f-register" novalidate>
+        <p class="alert error" id="reg-err" role="alert" hidden><i class="ti ti-alert-circle" aria-hidden="true"></i>Email ini sudah terdaftar. <a href="?mode=login" style="color: inherit;">Masuk</a> atau pakai email lain.</p>
+        <div class="field"><label for="r-name">Nama</label><input class="input" id="r-name" autocomplete="name" placeholder="Nama kamu" aria-describedby="r-name-e"><span class="help error" id="r-name-e" hidden></span></div>
+        <div class="field"><label for="r-email">Email</label><input class="input" id="r-email" type="email" autocomplete="email" placeholder="nama@email.com" aria-describedby="r-email-e"><span class="help error" id="r-email-e" hidden></span></div>
+        <div class="field"><label for="r-phone">Nomor HP <span class="opt-label">(opsional)</span></label><input class="input" id="r-phone" type="tel" inputmode="tel" autocomplete="tel" placeholder="0812 3456 7890" aria-describedby="r-phone-e"><span class="help error" id="r-phone-e" hidden></span></div>
+        <div class="field">
+          <label for="r-pw">Password</label>
+          <div class="pw"><input class="input" id="r-pw" type="password" autocomplete="new-password" aria-describedby="r-rules r-pw-e"><button type="button" data-toggle="r-pw" aria-label="Tampilkan password" aria-pressed="false"><i class="ti ti-eye" aria-hidden="true"></i></button></div>
+          <ul class="rules" id="r-rules"><li data-rule="len">Minimal 8 karakter</li><li data-rule="mix">Ada huruf dan angka</li></ul>
+          <span class="help error" id="r-pw-e" hidden></span>
+        </div>
+        <label class="agree" id="r-agree-wrap"><input type="checkbox" id="r-agree" aria-describedby="r-agree-e"><span>Saya setuju dengan <a href="#">Syarat</a> dan <a href="#">Kebijakan privasi</a> Raku.</span></label>
+        <span class="help error" id="r-agree-e" hidden></span>
+        <button class="btn btn-primary btn-block" type="submit">Buat akun</button>
+      </form>
+    </section>
+
+    <!-- FORGOT -->
+    <section class="panel" id="forgot" aria-labelledby="forgot-title" hidden>
+      <div id="forgot-form-wrap">
+        <div style="margin-bottom: var(--space-lg);"><h1 id="forgot-title">Lupa password?</h1><p class="lead">Tulis email akun kamu. Kami kirim link untuk buat password baru.</p></div>
+        <form id="f-forgot" novalidate>
+          <div class="field"><label for="f-email">Email</label><input class="input" id="f-email" type="email" autocomplete="email" placeholder="nama@email.com" aria-describedby="f-email-e"><span class="help error" id="f-email-e" hidden></span></div>
+          <button class="btn btn-primary btn-block" type="submit">Kirim link reset</button>
+        </form>
+      </div>
+      <div class="done" id="forgot-done" role="status" hidden>
+        <div class="icon"><i class="ti ti-mail-check" aria-hidden="true"></i></div>
+        <h1 style="font-size: var(--text-h2);">Cek email kamu.</h1>
+        <p>Kalau <b id="sent-to"></b> terdaftar, link reset sudah kami kirim. Link berlaku 30 menit.</p>
+        <button class="btn btn-text" id="resend" style="text-decoration: underline;">Kirim ulang</button>
+      </div>
+      <p class="switch"><a href="?mode=login"><i class="ti ti-arrow-left" aria-hidden="true"></i> Kembali ke Masuk</a></p>
+    </section>
+  </main>
+</div>
+
+<script>
+  // demo only: real auth runs on the server; "salah123" shows the wrong-password state, "ada@raku.id" the taken-email state
+  const $ = id => document.getElementById(id);
+  const isEmail = v => /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(v);
+  const normPhone = v => v.replace(/[\s-]/g, '').replace(/^\+?62/, '0');
+  const isPhone = v => /^08\d{8,11}$/.test(normPhone(v));
+  const pwRules = v => ({ len: v.length >= 8, mix: /[a-z]/i.test(v) && /\d/.test(v) });
+  console.assert(pwRules('abcd1234').len && pwRules('abcd1234').mix && !pwRules('abcdefgh').mix && !pwRules('a1').len, 'password rules');
+  console.assert(isEmail('a@b.co') && !isEmail('a@b') && isPhone('+62 812-3456-7890') && !isPhone('12345'), 'email/phone');
+
+  const mode = ['login', 'register', 'forgot'].includes(new URLSearchParams(location.search).get('mode')) ? new URLSearchParams(location.search).get('mode') : 'login';
+  ['login', 'register', 'forgot'].forEach(m => ($(m).hidden = m !== mode));
+  document.title = { login: 'Masuk', register: 'Daftar', forgot: 'Lupa password' }[mode] + ' — Raku';
+
+  function setErr(id, msg) {
+    const e = $(id + '-e'), el = $(id);
+    e.hidden = !msg;
+    e.innerHTML = msg ? '<i class="ti ti-alert-circle" aria-hidden="true"></i> ' + msg : '';
+    if (el.type !== 'checkbox') { el.classList.toggle('is-error', !!msg); el.setAttribute('aria-invalid', String(!!msg)); }
+    return !msg;
+  }
+  const focusFirstError = form => form.querySelector('[aria-invalid="true"]')?.focus();
+  document.querySelectorAll('.input').forEach(el => el.addEventListener('input', () => { if ($(el.id + '-e')) setErr(el.id, ''); }));
+
+  document.querySelectorAll('[data-toggle]').forEach(b => b.addEventListener('click', () => {
+    const i = $(b.dataset.toggle), show = i.type === 'password';
+    i.type = show ? 'text' : 'password';
+    b.setAttribute('aria-pressed', String(show));
+    b.setAttribute('aria-label', show ? 'Sembunyikan password' : 'Tampilkan password');
+    b.innerHTML = `<i class="ti ti-eye${show ? '-off' : ''}" aria-hidden="true"></i>`;
+  }));
+
+  document.querySelectorAll('[data-google]').forEach(b => b.addEventListener('click', () => alert('Demo: di sini popup Google sign-in terbuka.')));
+
+  $('f-login').addEventListener('submit', e => {
+    e.preventDefault();
+    $('login-err').hidden = true;
+    const ok = [
+      setErr('l-email', !$('l-email').value.trim() ? 'Isi email dulu.' : !isEmail($('l-email').value.trim()) ? 'Format email belum benar.' : ''),
+      setErr('l-pw', $('l-pw').value ? '' : 'Isi password dulu.'),
+    ].every(Boolean);
+    if (!ok) return focusFirstError(e.target);
+    if ($('l-pw').value === 'salah123') { $('login-err').hidden = false; $('l-pw').value = ''; return $('l-pw').focus(); }
+    location.href = 'account.html';
+  });
+
+  const rulesEl = $('r-rules');
+  $('r-pw').addEventListener('input', () => {
+    const r = pwRules($('r-pw').value);
+    rulesEl.querySelectorAll('li').forEach(li => li.classList.toggle('ok', r[li.dataset.rule]));
+  });
+  $('r-agree').addEventListener('change', () => { $('r-agree-wrap').classList.remove('is-error'); setErr('r-agree', ''); });
+
+  $('f-register').addEventListener('submit', e => {
+    e.preventDefault();
+    $('reg-err').hidden = true;
+    const r = pwRules($('r-pw').value), phone = $('r-phone').value.trim();
+    const ok = [
+      setErr('r-name', $('r-name').value.trim() ? '' : 'Isi nama kamu.'),
+      setErr('r-email', !$('r-email').value.trim() ? 'Isi email dulu.' : !isEmail($('r-email').value.trim()) ? 'Format email belum benar.' : ''),
+      setErr('r-phone', !phone || isPhone(phone) ? '' : 'Nomor HP diawali 08, 10–13 angka.'),
+      setErr('r-pw', r.len && r.mix ? '' : 'Password belum memenuhi syarat di atas.'),
+      setErr('r-agree', $('r-agree').checked ? '' : 'Centang dulu untuk lanjut.'),
+    ].every(Boolean);
+    $('r-agree-wrap').classList.toggle('is-error', !$('r-agree').checked);
+    if (!ok) return focusFirstError(e.target) || (!$('r-agree').checked && $('r-agree').focus());
+    if ($('r-email').value.trim().toLowerCase() === 'ada@raku.id') { $('reg-err').hidden = false; return $('r-email').focus(); }
+    location.href = 'account.html';
+  });
+
+  $('f-forgot').addEventListener('submit', e => {
+    e.preventDefault();
+    const v = $('f-email').value.trim();
+    if (!setErr('f-email', !v ? 'Isi email dulu.' : !isEmail(v) ? 'Format email belum benar.' : '')) return $('f-email').focus();
+    $('sent-to').textContent = v;
+    $('forgot-form-wrap').hidden = true;
+    $('forgot-done').hidden = false;
+  });
+  $('resend').addEventListener('click', () => { $('resend').textContent = 'Terkirim lagi'; $('resend').disabled = true; });
+</script>
+</body>
+</html>

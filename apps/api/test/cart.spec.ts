@@ -29,22 +29,24 @@ describe('Cart', () => {
   };
 
   // Fixtures go straight to the database; the Admin API that writes them is covered in catalog.spec.ts.
-  const variant = async (opts: { productPrice?: number; price?: number | null; stock?: number; archived?: boolean; productArchived?: boolean } = {}) => {
-    const category = await prisma.category.create({ data: { name: `Cat ${randomUUID()}` } });
+  const variant = async (opts: { productPrice?: number; price?: number | null; stock?: number; archived?: boolean; productArchived?: boolean; image?: string; productImage?: string } = {}) => {
+    const category = await prisma.category.create({ data: { name: `Cat ${randomUUID()}`, slug: randomUUID() } });
     const size = await prisma.optionType.create({ data: { name: `Size ${randomUUID()}`, values: { create: { value: 'M' } } }, include: { values: true } });
     const product = await prisma.product.create({
-      data: {
+      data: { slug: randomUUID(), type: 'Tee',
         name: 'Tee',
         description: 'A tee',
         categoryId: category.id,
         price: opts.productPrice ?? 100_000,
         archived: opts.productArchived ?? false,
+        images: opts.productImage ? [opts.productImage] : [],
         optionTypes: { connect: { id: size.id } },
         variants: {
           create: {
             sku: `SKU-${randomUUID()}`,
             stock: opts.stock ?? 10,
             price: opts.price ?? null,
+            image: opts.image,
             archived: opts.archived ?? false,
             optionValues: { connect: { id: size.values[0]!.id } },
           },
@@ -61,6 +63,24 @@ describe('Cart', () => {
     await guest.post('/api/cart/items').send({ variantId: 'x', quantity: 1 }).expect(401);
     await guest.put('/api/cart/items/x').send({ quantity: 1 }).expect(401);
     await guest.delete('/api/cart/items/x').expect(401);
+  });
+
+  it("shows each line with its Product slug, Line and image (the Variant's, else the Product's main one)", async () => {
+    const { a } = await signInCustomer();
+    const red = await variant({ image: 'https://img.test/red.webp', productImage: 'https://img.test/main.webp' });
+    const plain = await variant({ productImage: 'https://img.test/main2.webp' });
+    const none = await variant();
+    for (const v of [red, plain, none]) await a.post('/api/cart/items').send({ variantId: v.id, quantity: 1 }).expect(200);
+    const { body } = await a.get('/api/cart').expect(200);
+    const line = async (v: { id: string; productId: string }, image: string | null) => {
+      const product = await prisma.product.findUniqueOrThrow({ where: { id: v.productId }, include: { category: true } });
+      return expect.objectContaining({ variantId: v.id, productSlug: product.slug, category: { name: product.category.name, slug: product.category.slug }, image });
+    };
+    expect(body.items).toEqual([
+      await line(red, 'https://img.test/red.webp'),
+      await line(plain, 'https://img.test/main2.webp'),
+      await line(none, null),
+    ]);
   });
 
   it('adds, sets and removes items, with live effective prices and a subtotal', async () => {

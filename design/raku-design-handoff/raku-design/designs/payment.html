@@ -1,0 +1,219 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Status pembayaran — Raku</title>
+<link rel="icon" href="../assets/logo/logo-mark.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../assets/design-tokens.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@3.19.0/dist/tabler-icons.min.css">
+<link rel="stylesheet" href="../assets/components.css">
+<link rel="stylesheet" href="../assets/layout.css">
+<style>
+  /* page layout: Payment status (?status=pending|success|failed, &method=va|qris) */
+  .co-header { height: var(--header-height); border-bottom: 1px solid var(--border); display: flex; align-items: center; justify-content: center; }
+
+  .demo { background: var(--bg-surface); font-size: var(--text-caption); padding: var(--space-sm) 0; }
+  .demo .wrap { display: flex; gap: var(--space-sm); align-items: center; flex-wrap: wrap; }
+  .demo a { text-decoration: none; padding: 2px var(--space-sm); border-radius: var(--radius-pill); border: 1px solid var(--border); background: var(--color-white); }
+  .demo a[aria-current="true"] { background: var(--color-ink); color: var(--color-white); border-color: var(--color-ink); }
+
+  .paystat { display: grid; gap: var(--space-xl); padding-top: var(--space-xl); padding-bottom: var(--space-3xl); max-width: 1040px; }
+  .state[hidden], .method[hidden], .alert[hidden] { display: none; }
+  .state { display: grid; gap: var(--space-lg); align-content: start; }
+  .icon { width: 56px; height: 56px; border-radius: 50%; display: grid; place-items: center; font-size: 28px; }
+  .icon.wait { background: var(--bg-surface); color: var(--text-primary); }
+  .icon.ok { background: var(--success-bg); color: var(--success); }
+  .icon.bad { background: var(--bg-surface); color: var(--error); }
+  .state h1 { font-size: var(--text-h1); margin: 0; }
+  .state .sub { margin: var(--space-sm) 0 0; color: var(--text-secondary); max-width: 46ch; }
+  .state .sub b { color: var(--text-primary); font-weight: var(--weight-medium); }
+
+  .box { border: 1px solid var(--border); border-radius: var(--radius-card); padding: var(--space-lg) var(--space-md); display: grid; gap: var(--space-md); }
+  .kv { display: flex; justify-content: space-between; align-items: center; gap: var(--space-md); }
+  .kv .k { font-size: var(--text-small); color: var(--text-secondary); }
+  .kv .v { font-weight: var(--weight-medium); display: inline-flex; align-items: center; gap: var(--space-xs); }
+  .big-num { font-size: var(--text-h3); letter-spacing: 0.04em; font-variant-numeric: tabular-nums; }
+  .copy { min-width: 44px; min-height: 44px; display: inline-grid; place-items: center; background: none; border: 0; cursor: pointer; color: var(--text-primary); font-size: 18px; border-radius: var(--radius-input); }
+  .copy:hover { background: var(--bg-surface); }
+  .bank { display: flex; gap: var(--space-sm); align-items: center; font-weight: var(--weight-medium); }
+  .bank span { border: 1px solid var(--border); border-radius: var(--radius-input); padding: 0 var(--space-sm); font-size: var(--text-caption); }
+  hr { border: 0; border-top: 1px solid var(--border); margin: 0; }
+
+  .qr { width: 220px; aspect-ratio: 1; margin: 0 auto; background: var(--bg-surface); border-radius: var(--radius-input); display: grid; place-items: center; color: var(--text-secondary); font-size: var(--text-caption); text-align: center; padding: var(--space-md); }
+
+  details.how { border-top: 1px solid var(--border); }
+  details.how:last-of-type { border-bottom: 1px solid var(--border); }
+  details.how summary { list-style: none; cursor: pointer; padding: var(--space-md) 0; display: flex; justify-content: space-between; min-height: 44px; font-size: var(--text-small); font-weight: var(--weight-medium); }
+  details.how summary::-webkit-details-marker { display: none; }
+  details.how summary::after { content: "+"; font-weight: var(--weight-regular); font-size: 18px; }
+  details.how[open] summary::after { content: "−"; }
+  details.how ol { margin: 0 0 var(--space-md); padding-left: var(--space-lg); font-size: var(--text-small); color: var(--text-secondary); display: grid; gap: var(--space-xs); }
+
+  .actions { display: grid; gap: var(--space-sm); }
+  .actions .btn { justify-content: center; text-decoration: none; }
+
+  .side { display: grid; gap: var(--space-md); align-content: start; }
+  .summary-card { background: var(--bg-surface); border-radius: var(--radius-card); padding: var(--space-md); display: grid; gap: var(--space-md); }
+  .summary-card h2 { font-family: var(--font-body); font-size: var(--text-small); font-weight: var(--weight-medium); margin: 0; }
+  .item .thumb { background: var(--color-white); }
+  .lines { display: grid; gap: var(--space-sm); font-size: var(--text-small); border-top: 1px solid var(--border); padding-top: var(--space-md); }
+  .lines div { display: flex; justify-content: space-between; }
+  .lines .grand { font-size: var(--text-body); font-weight: var(--weight-medium); border-top: 1px solid var(--border); padding-top: var(--space-sm); }
+  .ship { font-size: var(--text-small); color: var(--text-secondary); display: grid; gap: var(--space-xs); }
+  .ship b { color: var(--text-primary); font-weight: var(--weight-medium); }
+  .help-line { font-size: var(--text-small); color: var(--text-secondary); }
+  .help-line a { color: var(--text-primary); }
+
+  .account { background: var(--bg-surface); border-radius: var(--radius-card); padding: var(--space-lg) var(--space-md); display: grid; gap: var(--space-sm); }
+  .account b { font-weight: var(--weight-medium); }
+
+  .toast-wrap { position: fixed; left: 0; right: 0; bottom: var(--space-xl); display: flex; justify-content: center; z-index: 40; pointer-events: none; }
+  .toast-wrap .toast[hidden] { display: none; }
+
+  @media (min-width: 768px) {
+    .box { padding: var(--space-lg); }
+    .actions { grid-auto-flow: column; justify-content: start; }
+  }
+  @media (min-width: 1024px) {
+    .paystat { grid-template-columns: 1.4fr 1fr; gap: var(--space-2xl); align-items: start; padding-top: var(--space-2xl); }
+    .side { position: sticky; top: var(--space-lg); }
+  }
+</style>
+</head>
+<body>
+
+<header class="wrap co-header">
+  <a href="home.html" aria-label="Raku, beranda"><img src="../assets/logo/logo-wordmark.svg" alt="" height="24"></a>
+</header>
+
+<nav class="demo" aria-label="Demo state">
+  <div class="wrap">
+    <span class="muted">Demo:</span>
+    <a href="?status=pending&method=qris">Menunggu · QRIS</a>
+    <a href="?status=pending&method=va">Menunggu · VA</a>
+    <a href="?status=success">Berhasil</a>
+    <a href="?status=failed">Gagal</a>
+  </div>
+</nav>
+
+<main class="wrap paystat">
+  <div>
+    <!-- PENDING -->
+    <section class="state" id="pending" aria-labelledby="pending-title" style="padding: 0;">
+      <div class="icon wait"><i class="ti ti-clock" aria-hidden="true"></i></div>
+      <div>
+        <h1 id="pending-title">Tinggal bayar.</h1>
+        <p class="sub">Selesaikan pembayaran sebelum <b>28 Nov 2026, 10:30 WIB</b>. Lewat dari itu, pesanan otomatis dibatalkan.</p>
+      </div>
+
+      <div class="box method" id="m-qris">
+        <div class="kv"><span class="k">Total bayar</span><span class="v big-num">Rp 407.000</span></div>
+        <hr>
+        <div class="qr">kode QRIS dari Midtrans</div>
+        <p class="help-line" style="margin: 0; text-align: center;">Scan dari aplikasi bank atau e-wallet apa saja: GoPay, OVO, DANA, ShopeePay, m-banking.</p>
+        <button class="btn btn-secondary" style="justify-content: center;"><i class="ti ti-download" aria-hidden="true"></i>Simpan QR</button>
+      </div>
+
+      <div class="box method" id="m-va" hidden>
+        <div class="kv"><span class="bank">Virtual Account <span>BCA</span></span></div>
+        <div class="kv"><span class="k">Nomor VA</span><span class="v big-num" id="va-num">1234 5678 9012 345</span><button class="copy" data-copy="123456789012345" aria-label="Salin nomor VA"><i class="ti ti-copy" aria-hidden="true"></i></button></div>
+        <hr>
+        <div class="kv"><span class="k">Total bayar</span><span class="v big-num">Rp 407.000</span><button class="copy" data-copy="407000" aria-label="Salin jumlah"><i class="ti ti-copy" aria-hidden="true"></i></button></div>
+        <p class="help-line" style="margin: 0;">Transfer tepat sesuai jumlah. Pembayaran terverifikasi otomatis.</p>
+        <div>
+          <details class="how"><summary>Cara bayar lewat m-BCA</summary><ol><li>Buka BCA mobile, pilih m-Transfer.</li><li>Pilih BCA Virtual Account.</li><li>Masukkan nomor VA di atas.</li><li>Cek nama dan jumlah, lalu masukkan PIN.</li></ol></details>
+          <details class="how"><summary>Cara bayar lewat ATM BCA</summary><ol><li>Pilih Transaksi lainnya, lalu Transfer.</li><li>Pilih Ke rekening BCA Virtual Account.</li><li>Masukkan nomor VA, lalu ikuti instruksi.</li></ol></details>
+          <details class="how"><summary>Cara bayar lewat KlikBCA</summary><ol><li>Pilih Transfer dana, lalu Transfer ke BCA Virtual Account.</li><li>Masukkan nomor VA, lalu konfirmasi dengan KeyBCA.</li></ol></details>
+        </div>
+      </div>
+
+      <div class="actions">
+        <button class="btn btn-primary" id="check-btn">Cek status pembayaran</button>
+        <a class="btn btn-secondary" href="checkout.html">Ganti metode</a>
+      </div>
+      <p class="alert info" id="check-msg" role="status" hidden><i class="ti ti-info-circle" aria-hidden="true"></i>Belum ada pembayaran masuk. Status diperbarui otomatis setelah kamu bayar.</p>
+    </section>
+
+    <!-- SUCCESS -->
+    <section class="state" id="success" aria-labelledby="success-title" style="padding: 0;" hidden>
+      <div class="icon ok"><i class="ti ti-check" aria-hidden="true"></i></div>
+      <div>
+        <h1 id="success-title">Pembayaran diterima.</h1>
+        <p class="sub">Terima kasih, Budi. Pesanan <b>RK-261127-0042</b> sedang kami siapkan. Detail dan update dikirim ke <b>budi@mail.co</b> dan WhatsApp kamu.</p>
+      </div>
+      <div class="box">
+        <ol class="tl" aria-label="Status pesanan">
+          <li class="done"><span class="dot"></span><b>Dibayar</b><div class="caption">27 Nov, 10:42</div></li>
+          <li class="now"><span class="dot"></span><b>Dikemas</b><div class="caption">Dikirim hari ini kalau dibayar sebelum 15:00</div></li>
+          <li><span class="dot"></span><b class="muted">Dikirim</b><div class="caption">Nomor resi muncul di sini</div></li>
+          <li><span class="dot"></span><b class="muted">Sampai</b><div class="caption">Perkiraan 28–29 Nov</div></li>
+        </ol>
+      </div>
+      <div class="actions">
+        <a class="btn btn-primary" href="order.html">Lihat pesanan</a>
+        <a class="btn btn-secondary" href="home.html">Lanjut belanja</a>
+      </div>
+      <div class="account">
+        <b>Simpan pesanan ini ke akun?</b>
+        <span class="help-line">Buat password, dan kamu bisa lacak pesanan kapan saja tanpa nomor pesanan.</span>
+        <a class="btn btn-text" href="auth.html?mode=register" style="justify-self: start; text-decoration: underline;">Buat akun</a>
+      </div>
+    </section>
+
+    <!-- FAILED -->
+    <section class="state" id="failed" aria-labelledby="failed-title" style="padding: 0;" hidden>
+      <div class="icon bad"><i class="ti ti-x" aria-hidden="true"></i></div>
+      <div>
+        <h1 id="failed-title">Pembayaran gagal.</h1>
+        <p class="sub">Uang kamu nggak terpotong. Bisa karena waktu bayar habis, saldo kurang, atau ditolak bank. Pesanan masih kami simpan selama 1 jam.</p>
+      </div>
+      <div class="actions">
+        <a class="btn btn-primary" href="?status=pending&method=qris">Coba lagi</a>
+        <a class="btn btn-secondary" href="checkout.html">Pilih metode lain</a>
+      </div>
+      <p class="help-line">Masih gagal? <a href="#"><i class="ti ti-brand-whatsapp" aria-hidden="true"></i> Chat kami di WhatsApp</a>, sebutkan nomor pesanan <b style="color: var(--text-primary); font-weight: var(--weight-medium);">RK-261127-0042</b>.</p>
+    </section>
+  </div>
+
+  <aside class="side" aria-label="Ringkasan pesanan">
+    <div class="summary-card">
+      <div class="kv"><h2>Pesanan RK-261127-0042</h2><button class="copy" data-copy="RK-261127-0042" aria-label="Salin nomor pesanan"><i class="ti ti-copy" aria-hidden="true"></i></button></div>
+      <div class="item"><div class="thumb"></div><div><div style="font-size: var(--text-small);">Raku Calm 01</div><div class="caption">Calm · EU 43 · 1 pasang</div></div><div style="font-size: var(--text-small); font-weight: var(--weight-medium);">Rp 389.000</div></div>
+      <div class="lines">
+        <div><span>Subtotal</span><span>Rp 389.000</span></div>
+        <div><span>Ongkir · SiCepat BEST</span><span>Rp 18.000</span></div>
+        <div class="grand"><span>Total</span><span>Rp 407.000</span></div>
+      </div>
+      <div class="ship"><b>Dikirim ke</b><span>Budi · 0812 3456 7890</span><span>Jl. Kemang Raya No. 10, Mampang Prapatan, Jakarta Selatan 12730</span></div>
+    </div>
+  </aside>
+</main>
+
+<div class="toast-wrap"><span class="toast" id="toast" role="status" hidden><i class="ti ti-check" aria-hidden="true"></i>Disalin.</span></div>
+
+<script>
+  // demo: pick state from the URL; real status comes from the Midtrans notification webhook
+  const q = new URLSearchParams(location.search);
+  const status = ['pending', 'success', 'failed'].includes(q.get('status')) ? q.get('status') : 'pending';
+  const method = q.get('method') === 'va' ? 'va' : 'qris';
+  ['pending', 'success', 'failed'].forEach(s => (document.getElementById(s).hidden = s !== status));
+  document.getElementById('m-qris').hidden = method !== 'qris';
+  document.getElementById('m-va').hidden = method !== 'va';
+  document.querySelectorAll('.demo a').forEach(a => {
+    const p = new URLSearchParams(a.getAttribute('href'));
+    a.setAttribute('aria-current', String(p.get('status') === status && (status !== 'pending' || p.get('method') === method)));
+  });
+  document.title = { pending: 'Menunggu pembayaran', success: 'Pembayaran diterima', failed: 'Pembayaran gagal' }[status] + ' — Raku';
+
+  const toast = document.getElementById('toast');
+  document.querySelectorAll('[data-copy]').forEach(b => b.addEventListener('click', async () => {
+    try { await navigator.clipboard.writeText(b.dataset.copy); toast.innerHTML = '<i class="ti ti-check" aria-hidden="true"></i>Disalin.'; }
+    catch { toast.textContent = 'Gagal menyalin. Salin manual, ya.'; }
+    toast.hidden = false; clearTimeout(toast._h); toast._h = setTimeout(() => (toast.hidden = true), 2500);
+  }));
+
+  document.getElementById('check-btn').addEventListener('click', () => (document.getElementById('check-msg').hidden = false));
+</script>
+</body>
+</html>

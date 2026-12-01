@@ -1,0 +1,183 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Raku — design system</title>
+<link rel="stylesheet" href="../assets/design-tokens.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@3.19.0/dist/tabler-icons.min.css">
+<link rel="stylesheet" href="../assets/components.css">
+</head>
+<body>
+<main>
+  <div class="row" style="justify-content: space-between; margin-bottom: var(--space-2xl);">
+    <img src="../assets/logo/logo-wordmark.svg" alt="Raku" height="48">
+    <span class="muted">Design system v1.0</span>
+  </div>
+  <h1>Pilih pas. Jalan santai.</h1>
+  <p class="muted" style="margin-bottom: var(--space-2xl);">Komponen untuk MVP toko. Semua nilai dari <code>assets/design-tokens.css</code>.</p>
+
+  <section>
+    <h2>Warna</h2>
+    <div class="grid" style="grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));">
+      <div class="stack"><div class="swatch" style="background: var(--color-white)"></div><span class="caption">White · page</span></div>
+      <div class="stack"><div class="swatch" style="background: var(--color-mist)"></div><span class="caption">Mist · surface</span></div>
+      <div class="stack"><div class="swatch" style="background: var(--color-line)"></div><span class="caption">Line · border</span></div>
+      <div class="stack"><div class="swatch" style="background: var(--color-stone)"></div><span class="caption">Stone · muted text</span></div>
+      <div class="stack"><div class="swatch" style="background: var(--color-ink)"></div><span class="caption">Ink · text, buttons</span></div>
+      <div class="stack"><div class="swatch" style="background: var(--color-error)"></div><span class="caption">Error · errors only</span></div>
+    </div>
+  </section>
+
+  <section>
+    <h2>Tipografi</h2>
+    <div class="stack" style="gap: var(--space-md);">
+      <div><span class="caption">Display · DM Sans 500</span><div class="title" style="font-size: var(--text-display); line-height: 1.05;">Jalan santai.</div></div>
+      <div><span class="caption">H2 · DM Sans 500</span><div class="title" style="font-size: var(--text-h2);">Calm</div></div>
+      <div><span class="caption">H3 · DM Sans 500</span><div style="font-size: var(--text-h3); font-weight: var(--weight-medium);">Ukuran & stok</div></div>
+      <div><span class="caption">Body · DM Sans 400</span><div>Canvas 12 oz, sol karet vulkanisir. Nyaman dipakai seharian.</div></div>
+      <div><span class="caption">Small / Caption</span><div style="font-size: var(--text-small);">Calm</div></div>
+    </div>
+  </section>
+
+  <section>
+    <h2>Button</h2>
+    <div class="stack" style="gap: var(--space-lg);">
+      <div><h3>Primary · default, hover, loading, disabled</h3>
+        <div class="row">
+          <button class="btn btn-primary">Tambah ke keranjang</button>
+          <button class="btn btn-primary is-hover">Tambah ke keranjang</button>
+          <button class="btn btn-primary" aria-busy="true"><i class="ti ti-loader-2 spin" aria-hidden="true"></i>Memproses</button>
+          <button class="btn btn-primary" disabled>Checkout</button>
+        </div></div>
+      <div><h3>Secondary · default, hover, small</h3>
+        <div class="row">
+          <button class="btn btn-secondary">Cek pesanan</button>
+          <button class="btn btn-secondary is-hover">Cek pesanan</button>
+          <button class="btn btn-secondary btn-sm">Ubah</button>
+        </div></div>
+      <div><h3>Text</h3>
+        <div class="row"><button class="btn btn-text">Lanjut belanja</button><button class="btn btn-text is-hover">Panduan ukuran</button></div></div>
+    </div>
+  </section>
+
+  <section>
+    <h2>Input</h2>
+    <div class="grid">
+      <div class="field"><label for="i1">Nomor HP</label><input id="i1" class="input" type="tel" inputmode="tel" placeholder="0812 3456 7890"><span class="help">Untuk info pengiriman.</span></div>
+      <div class="field"><label for="i2">Email</label><input id="i2" class="input is-focus" type="email" value="kamu@email.com"><span class="help">Focus</span></div>
+      <div class="field"><label for="i3">Kode pos</label><input id="i3" class="input is-error" inputmode="numeric" value="123" aria-invalid="true" aria-describedby="e3"><span id="e3" class="help error"><i class="ti ti-alert-circle" aria-hidden="true"></i> Kode pos harus 5 angka.</span></div>
+      <div class="field"><label for="i4">Negara</label><input id="i4" class="input" value="Indonesia" disabled><span class="help">Disabled</span></div>
+    </div>
+  </section>
+
+  <section>
+    <h2>Pilihan ukuran & filter</h2>
+    <div class="grid">
+      <div>
+        <div class="row" style="justify-content: space-between; max-width: 312px; margin-bottom: var(--space-sm);"><span style="font-size: var(--text-small);">Ukuran (EU)</span><button class="btn btn-text" style="font-size: var(--text-caption);">Panduan ukuran</button></div>
+        <div class="sizes" id="sizes" role="group" aria-label="Pilih ukuran">
+          <button class="size" aria-pressed="false">39</button>
+          <button class="size" aria-pressed="true">40</button>
+          <button class="size" aria-pressed="false">41</button>
+          <button class="size" aria-pressed="false" disabled aria-label="42, habis">42</button>
+          <button class="size" aria-pressed="false">43</button>
+        </div>
+        <p class="caption" style="margin-top: var(--space-sm);">Klik untuk mencoba. 42 = habis.</p>
+      </div>
+      <div>
+        <h3>Error · belum pilih ukuran</h3>
+        <div class="sizes is-error" role="group" aria-label="Pilih ukuran" aria-describedby="se">
+          <button class="size" aria-pressed="false">39</button><button class="size" aria-pressed="false">40</button><button class="size" aria-pressed="false">41</button><button class="size" disabled>42</button><button class="size" aria-pressed="false">43</button>
+        </div>
+        <p id="se" class="alert error"><i class="ti ti-alert-circle" aria-hidden="true"></i>Pilih ukuran dulu.</p>
+      </div>
+      <div>
+        <h3>Filter chip · default, active</h3>
+        <div class="row" style="gap: var(--space-sm);">
+          <button class="fchip">Semua jenis <i class="ti ti-chevron-down" aria-hidden="true"></i></button>
+          <button class="fchip is-active">Sneakers <i class="ti ti-x" aria-hidden="true"></i></button>
+          <button class="fchip">Ukuran <i class="ti ti-chevron-down" aria-hidden="true"></i></button>
+          <button class="fchip">Harga <i class="ti ti-chevron-down" aria-hidden="true"></i></button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <h2>Product card</h2>
+    <div class="cards">
+      <a class="card" href="#"><div class="photo">foto 4:5</div><div class="meta">Calm</div><div class="name">Raku Calm 01</div><div class="price">Rp 389.000</div></a>
+      <a class="card" href="#"><div class="photo">foto 4:5</div><div class="meta">Flow</div><div class="name">Raku Flow 02</div><div class="price">Rp 449.000</div></a>
+      <a class="card is-soldout" href="#"><div class="photo">foto 4:5</div><div class="meta">Pulse</div><div class="name">Raku Pulse 03</div><div class="price">Rp 499.000</div><div class="caption">Habis</div></a>
+      <div class="card" aria-hidden="true"><div class="photo"></div><div class="skel" style="width: 50%"></div><div class="skel" style="width: 80%"></div><div class="skel" style="width: 40%"></div></div>
+    </div>
+    <p class="caption" style="margin-top: var(--space-md);">Default · default · habis · loading</p>
+  </section>
+
+  <section>
+    <h2>Line tile & header</h2>
+    <div class="header" style="margin-bottom: var(--space-lg);">
+      <img src="../assets/logo/logo-wordmark.svg" alt="Raku" height="26">
+      <nav aria-label="Lini"><a href="#">Calm</a><a href="#">Flow</a><a href="#">Pulse</a></nav>
+      <div class="icons"><i class="ti ti-search" aria-label="Cari"></i><i class="ti ti-user" aria-label="Akun"></i><span><i class="ti ti-shopping-bag" aria-label="Keranjang"></i><span class="count">2</span></span></div>
+    </div>
+    <div class="moods">
+      <a class="mood dark" href="#"><b>Calm</b><span>Tiap hari</span></a>
+      <a class="mood light" href="#"><b>Flow</b><span>Pagi sampai malam</span></a>
+      <a class="mood dark" href="#"><b>Pulse</b><span>Lebih berani</span></a>
+    </div>
+  </section>
+
+  <section>
+    <h2>Keranjang</h2>
+    <div class="drawer-demo">
+      <div class="drawer" role="dialog" aria-label="Keranjang">
+        <div class="row" style="justify-content: space-between;"><b style="font-weight: var(--weight-medium);">Keranjang (2)</b><button class="btn btn-text" aria-label="Tutup"><i class="ti ti-x" style="font-size: 20px;"></i></button></div>
+        <div class="item"><div class="thumb"></div><div><div class="name" style="font-size: var(--text-small);">Raku Calm 01</div><div class="caption">Calm · EU 40</div><div class="qty"><button aria-label="Hapus"><i class="ti ti-trash"></i></button><span>1</span><button aria-label="Tambah">+</button></div></div><div style="font-size: var(--text-small); font-weight: var(--weight-medium);">Rp 389.000</div></div>
+        <div class="item"><div class="thumb"></div><div><div class="name" style="font-size: var(--text-small);">Raku Flow 02</div><div class="caption">Flow · EU 42</div><div class="qty"><button aria-label="Kurangi">−</button><span>2</span><button aria-label="Tambah">+</button></div><div class="caption" style="margin-top: var(--space-xs);">Stok tinggal 2</div></div><div style="font-size: var(--text-small); font-weight: var(--weight-medium);">Rp 898.000</div></div>
+        <div class="total"><span>Subtotal</span><b style="font-weight: var(--weight-medium);">Rp 1.287.000</b></div>
+        <span class="caption">Ongkir dihitung saat checkout.</span>
+        <button class="btn btn-primary" style="justify-content: center;">Checkout</button>
+        <button class="btn btn-text" style="justify-self: center;">Lanjut belanja</button>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <h2>Feedback</h2>
+    <div class="stack" style="gap: var(--space-md); max-width: 480px;">
+      <div><span class="toast"><i class="ti ti-check" aria-hidden="true"></i>Ditambahkan ke keranjang.</span></div>
+      <p class="alert error"><i class="ti ti-alert-circle" aria-hidden="true"></i>Pembayaran gagal. Coba lagi atau pilih metode lain.</p>
+      <p class="alert success"><i class="ti ti-circle-check" aria-hidden="true"></i>Pembayaran diterima. Pesanan kamu sedang dikemas.</p>
+      <p class="alert info"><i class="ti ti-info-circle" aria-hidden="true"></i>Selesaikan pembayaran sebelum 21:30.</p>
+    </div>
+  </section>
+
+  <section>
+    <h2>Checkout & pesanan</h2>
+    <div class="grid">
+      <div>
+        <h3>Checkout steps</h3>
+        <div class="steps"><span class="done"><i class="ti ti-check" aria-hidden="true"></i> Kontak</span><span class="sep"></span><span class="now">2 Alamat & kurir</span><span class="sep"></span><span class="next">3 Bayar</span></div>
+      </div>
+      <div>
+        <h3>Order timeline</h3>
+        <ol class="tl">
+          <li class="done"><span class="dot"></span><b>Dibayar</b><div class="caption">26 Nov, 14:02</div></li>
+          <li class="done"><span class="dot"></span><b>Dikemas</b><div class="caption">26 Nov, 16:40</div></li>
+          <li class="now"><span class="dot"></span><b>Dikirim</b><div class="caption">JNE REG · JD0123456789 <button class="btn btn-text" style="font-size: var(--text-caption);" aria-label="Salin resi"><i class="ti ti-copy"></i></button></div></li>
+          <li><span class="dot"></span><b class="muted">Sampai</b></li>
+        </ol>
+      </div>
+    </div>
+  </section>
+</main>
+<script>
+  // demo only: single-select size picker
+  document.querySelectorAll('#sizes .size:not([disabled])').forEach(b => b.addEventListener('click', () => {
+    document.querySelectorAll('#sizes .size').forEach(x => x.setAttribute('aria-pressed', String(x === b)));
+  }));
+</script>
+</body>
+</html>

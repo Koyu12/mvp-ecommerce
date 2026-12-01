@@ -26,9 +26,10 @@ export class CartService {
             sku: true,
             stock: true,
             price: true,
+            image: true,
             archived: true,
             optionValues: { orderBy: [{ optionType: { createdAt: 'asc' } }, { optionTypeId: 'asc' }], select: { value: true } },
-            product: { select: { id: true, name: true, price: true, archived: true } },
+            product: { select: { id: true, slug: true, name: true, price: true, images: true, archived: true, category: { select: { name: true, slug: true } } } },
           },
         },
       },
@@ -39,7 +40,10 @@ export class CartService {
       return {
         variantId: v.id,
         productId: v.product.id,
+        productSlug: v.product.slug,
         productName: v.product.name,
+        category: v.product.category,
+        image: v.image ?? v.product.images[0] ?? null,
         sku: v.sku,
         options: v.optionValues.map((o) => o.value),
         quantity,
@@ -70,9 +74,10 @@ export class CartService {
             id: true,
             sku: true,
             price: true,
+            image: true,
             archived: true,
             optionValues: { orderBy: [{ optionType: { createdAt: 'asc' } }, { optionTypeId: 'asc' }], select: { value: true } },
-            product: { select: { name: true, price: true, archived: true } },
+            product: { select: { name: true, price: true, images: true, archived: true } },
           },
         },
       },
@@ -82,6 +87,17 @@ export class CartService {
   // For checkout, in its transaction: drops the bought Variants from the Cart.
   async removeItems(tx: Prisma.TransactionClient, userId: string, variantIds: string[]): Promise<void> {
     await tx.cartItem.deleteMany({ where: { userId, variantId: { in: variantIds } } });
+  }
+
+  // For a Guest signing in, in its transaction: merges the Guest's Cart into the account's. The same Variant adds up,
+  // capped like add(); the account keeps its own added price for it.
+  async moveAll(tx: Prisma.TransactionClient, fromUserId: string, toUserId: string): Promise<void> {
+    await tx.$executeRaw`
+      INSERT INTO cart_item ("userId", "variantId", quantity, "addedPrice", "createdAt", "updatedAt")
+      SELECT ${toUserId}, "variantId", quantity, "addedPrice", "createdAt", now() FROM cart_item WHERE "userId" = ${fromUserId}
+      ON CONFLICT ("userId", "variantId") DO UPDATE
+      SET quantity = LEAST(cart_item.quantity + EXCLUDED.quantity, ${MAX_CART_QUANTITY}), "updatedAt" = now()`;
+    await tx.cartItem.deleteMany({ where: { userId: fromUserId } });
   }
 
   // Adds to the quantity already in the Cart. The price seen is recorded only when the item is first added,

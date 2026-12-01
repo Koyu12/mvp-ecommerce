@@ -1,15 +1,30 @@
 import { z } from 'zod';
 import { idr } from './money';
-import { required } from './text';
+import { optional, required } from './text';
 
 const ids = z.array(z.string().min(1)).max(20);
 
-// A Category or an Option type.
+// An Option type.
 export const NameInput = z.object({ name: required(100) });
 export type NameInput = z.input<typeof NameInput>;
+
+// A URL segment: lowercase letters and digits, words joined by single hyphens. Left out on input, it is derived from the name.
+export const Slug = z
+  .string()
+  .max(100)
+  .regex(/^[a-z0-9]+(-[a-z0-9]+)*$/, 'lowercase letters, digits and single hyphens only');
+
+// A Category is a Line of the Store (Calm, Flow, Pulse).
+export const CategoryInput = z.object({ name: required(100), slug: Slug.optional(), description: optional(2000).optional() });
+export type CategoryInput = z.input<typeof CategoryInput>;
+export const CategoryUpdate = CategoryInput.partial();
+export type CategoryUpdate = z.input<typeof CategoryUpdate>;
 // Response schemas document the API and drive the contract test; nothing parses a real response with them.
-export const Category = z.object({ id: z.string(), name: z.string() });
+export const Category = z.object({ id: z.string(), name: z.string(), slug: z.string(), description: z.string().nullable() });
 export type Category = z.infer<typeof Category>;
+// Enough of a Category to label a card or link to its page.
+export const CategoryRef = Category.pick({ name: true, slug: true });
+export type CategoryRef = z.infer<typeof CategoryRef>;
 
 export const OptionValueInput = z.object({ value: required(50) });
 export type OptionValueInput = z.input<typeof OptionValueInput>;
@@ -20,7 +35,12 @@ export type OptionType = z.infer<typeof OptionType>;
 
 export const ProductInput = z.object({
   name: required(200),
+  slug: Slug.optional(),
+  // What kind of thing it is, such as Sneakers or Slip-on.
+  type: required(100),
   description: z.string().trim().max(5000),
+  // Plain-text specifications.
+  specs: optional(5000).optional(),
   categoryId: z.string().min(1),
   price: idr,
   // The Option types whose values tell its Variants apart, such as Size and Colour.
@@ -82,7 +102,10 @@ export type AdminVariant = z.infer<typeof AdminVariant>;
 export const AdminProduct = z.object({
   id: z.string(),
   name: z.string(),
+  slug: z.string(),
+  type: z.string(),
   description: z.string(),
+  specs: z.string().nullable(),
   categoryId: z.string(),
   price: z.int(),
   archived: z.boolean(),
@@ -100,8 +123,16 @@ const csv = z
   .transform((s) => s.split(',').filter(Boolean))
   .pipe(ids);
 const amount = z.coerce.number().pipe(idr);
+// newest: latest first (default). price_asc and price_desc order by the Product's base price, not a Variant's override.
+// relevance only means something with `q`: names starting with it, then names containing it, newest first within each; without `q` it is newest.
+export const SORTS = ['newest', 'price_asc', 'price_desc', 'relevance'] as const;
 export const StorefrontQuery = z.object({
   categoryId: z.string().min(1).optional(),
+  // The Line's slug.
+  categorySlug: z.string().min(1).max(100).optional(),
+  // The Product type, case-insensitive: "sneakers".
+  type: z.string().trim().min(1).max(100).optional(),
+  sort: z.enum(SORTS).default('newest'),
   // Name search.
   q: z.string().trim().max(100).optional(),
   minPrice: amount.optional(),
@@ -116,7 +147,11 @@ export type StorefrontQuery = z.input<typeof StorefrontQuery>;
 export const ProductSummary = z.object({
   id: z.string(),
   name: z.string(),
+  slug: z.string(),
+  type: z.string(),
   categoryId: z.string(),
+  // The Line, so a card can show "Calm".
+  category: CategoryRef,
   // Lowest effective price among its Variants on sale.
   fromPrice: z.int(),
   inStock: z.boolean(),
@@ -138,7 +173,10 @@ export type StorefrontVariant = z.infer<typeof StorefrontVariant>;
 export const StorefrontProduct = z.object({
   id: z.string(),
   name: z.string(),
+  slug: z.string(),
+  type: z.string(),
   description: z.string(),
+  specs: z.string().nullable(),
   category: Category,
   images: z.array(z.string()),
   // Only the Option values some Variant on sale uses, so every pick can resolve to a Variant.
