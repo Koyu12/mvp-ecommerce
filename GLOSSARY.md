@@ -23,7 +23,7 @@ _Avoid_: Anonymous customer, visitor
 ## Catalog
 
 **Product**:
-A thing the Store sells, with a name, description, images and one category. It is sold only through its Variants.
+A thing the Store sells, with a name, Slug, Type, description, optional specs, images and one category. It is sold only through its Variants.
 _Avoid_: Item, listing
 
 **Archived**:
@@ -31,8 +31,20 @@ A Product or Variant the Admin has removed from sale. It is hidden from the stor
 _Avoid_: Deleted, disabled, inactive
 
 **Category**:
-A flat, single-level grouping of Products, such as T-shirts or Shoes. Each Product belongs to exactly one Category.
+A flat, single-level grouping of Products. The storefront calls it a **Line** (Calm, Flow, Pulse); the code and API keep the name Category. Each Product belongs to exactly one Category, which has a name, a Slug and an optional description.
 _Avoid_: Collection, department, tag
+
+**Line**:
+The storefront word for a Category.
+_Avoid_: Range, series
+
+**Type**:
+What kind of thing a Product is, in free text, such as Sneakers or Slip-on. Shoppers can filter by it; it is not a Category.
+_Avoid_: Kind, subcategory
+
+**Slug**:
+The unique, URL-safe name of a Category or a Product, such as `calm` or `cloud-runner`. The Admin can set it; when left out it is derived from the name. Changing a name does not change the Slug, so links keep working.
+_Avoid_: Handle, permalink
 
 **Variant**:
 A specific purchasable form of a Product (for example size M, colour red), with its own SKU and stock.

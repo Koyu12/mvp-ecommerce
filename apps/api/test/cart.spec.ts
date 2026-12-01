@@ -30,10 +30,10 @@ describe('Cart', () => {
 
   // Fixtures go straight to the database; the Admin API that writes them is covered in catalog.spec.ts.
   const variant = async (opts: { productPrice?: number; price?: number | null; stock?: number; archived?: boolean; productArchived?: boolean } = {}) => {
-    const category = await prisma.category.create({ data: { name: `Cat ${randomUUID()}` } });
+    const category = await prisma.category.create({ data: { name: `Cat ${randomUUID()}`, slug: randomUUID() } });
     const size = await prisma.optionType.create({ data: { name: `Size ${randomUUID()}`, values: { create: { value: 'M' } } }, include: { values: true } });
     const product = await prisma.product.create({
-      data: {
+      data: { slug: randomUUID(), type: 'Tee',
         name: 'Tee',
         description: 'A tee',
         categoryId: category.id,

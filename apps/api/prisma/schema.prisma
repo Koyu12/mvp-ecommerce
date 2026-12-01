@@ -104,11 +104,15 @@ model Address {
 }
 
 // Catalog. All amounts are integer IDR.
+// The Store's storefront calls a Category a Line (Calm, Flow, Pulse).
 model Category {
-  id        String    @id @default(cuid())
-  name      String    @unique
-  createdAt DateTime  @default(now())
-  products  Product[]
+  id          String    @id @default(cuid())
+  name        String    @unique
+  // URL-safe and unique: /katalog/[line].
+  slug        String    @unique
+  description String?
+  createdAt   DateTime  @default(now())
+  products    Product[]
 
   @@map("category")
 }
@@ -140,7 +144,13 @@ model OptionValue {
 model Product {
   id          String       @id @default(cuid())
   name        String
+  // URL-safe and unique: /produk/[slug].
+  slug        String       @unique
+  // What kind of thing it is, such as Sneakers or Slip-on.
+  type        String
   description String
+  // Plain-text specifications, shown on the Product page.
+  specs       String?
   categoryId  String
   category    Category     @relation(fields: [categoryId], references: [id], onDelete: Restrict)
   price       Int

@@ -97,7 +97,7 @@ describe('Image uploads', () => {
       const { body: category } = await admin.post('/api/admin/categories').send({ name: `Tops ${randomUUID().slice(0, 8)}` }).expect(201);
       const { body } = await admin
         .post('/api/admin/products')
-        .send({ name: 'Basic tee', description: 'Cotton', categoryId: category.id, price: 150_000, optionTypeIds: [], images })
+        .send({ name: `Basic tee ${randomUUID().slice(0, 8)}`, type: 'Tee', description: 'Cotton', categoryId: category.id, price: 150_000, optionTypeIds: [], images })
         .expect(status);
       return body;
     };
@@ -170,7 +170,7 @@ describe('Image uploads', () => {
     const { body: category } = await admin.post('/api/admin/categories').send({ name: `Tops ${randomUUID().slice(0, 8)}` }).expect(201);
     const { body: p } = await admin
       .post('/api/admin/products')
-      .send({ name: 'Pictured tee', description: '', categoryId: category.id, price: 100_000, optionTypeIds: [], images: [main, second] })
+      .send({ name: `Pictured tee ${randomUUID().slice(0, 8)}`, type: 'Tee', description: '', categoryId: category.id, price: 100_000, optionTypeIds: [], images: [main, second] })
       .expect(201);
     const { body: variant } = await admin
       .post(`/api/admin/products/${p.id}/variants`)

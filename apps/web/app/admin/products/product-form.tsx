@@ -23,6 +23,7 @@ export function ProductForm({ product, onSaved }: { product?: AdminProduct; onSa
   const { onSubmit, error, pending } = useSubmit(async (form) => {
     const body: ProductInput & { archived?: boolean } = {
       name: String(form.get('name')),
+      type: String(form.get('type')),
       description: String(form.get('description')),
       categoryId: String(form.get('categoryId')),
       price: Number(form.get('price')),
@@ -41,6 +42,9 @@ export function ProductForm({ product, onSaved }: { product?: AdminProduct; onSa
     <form onSubmit={onSubmit}>
       <label>
         Name <input name="name" defaultValue={product?.name} required maxLength={200} />
+      </label>
+      <label>
+        Type <input name="type" defaultValue={product?.type} required maxLength={100} placeholder="Sneakers" />
       </label>
       <label>
         Description <textarea name="description" defaultValue={product?.description} maxLength={5000} />

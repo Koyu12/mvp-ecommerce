@@ -10,6 +10,7 @@ import {
   type VariantUpdate,
 } from '@mvp/shared';
 import { Prisma } from '@prisma/client';
+import { slugFor } from '../common/slug';
 import { PrismaService } from '../infra/prisma.service';
 import { isStoredImage } from '../media/presigner';
 
@@ -27,7 +28,10 @@ const VARIANT_FIELDS = {
 const PRODUCT_FIELDS = {
   id: true,
   name: true,
+  slug: true,
+  type: true,
   description: true,
+  specs: true,
   categoryId: true,
   price: true,
   images: true,
@@ -74,7 +78,7 @@ export class ProductsService {
     checkImages(data.images);
     await this.checkReferences(data.categoryId, optionTypeIds);
     const row = await this.prisma.product.create({
-      data: { ...data, optionTypes: { connect: optionTypeIds.map((id) => ({ id })) } },
+      data: { ...data, slug: slugFor(data.name, data.slug), optionTypes: { connect: optionTypeIds.map((id) => ({ id })) } },
       select: PRODUCT_FIELDS,
     });
     return toProduct(row);

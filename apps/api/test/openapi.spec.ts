@@ -116,10 +116,10 @@ describe('OpenAPI document', () => {
   };
   // A Product on sale with one Variant of one Option value, all fresh.
   const fixture = async (stock = 10) => {
-    const category = await prisma.category.create({ data: { name: `Cat ${randomUUID()}` } });
+    const category = await prisma.category.create({ data: { name: `Cat ${randomUUID()}`, slug: randomUUID() } });
     const size = await prisma.optionType.create({ data: { name: `Size ${randomUUID()}`, values: { create: { value: 'M' } } }, include: { values: true } });
     const product = await prisma.product.create({
-      data: {
+      data: { slug: randomUUID(), type: 'Tee',
         name: 'Tee',
         description: 'A tee',
         categoryId: category.id,
@@ -215,11 +215,11 @@ describe('OpenAPI document', () => {
     const GET = async (url: string) => (await theAdmin()).get(url);
     const send = async (method: 'post' | 'patch', url: string, body: object = {}) => (await theAdmin())[method](url).send(body);
     const DELETE = async (url: string) => (await theAdmin()).delete(url);
-    const newCategory = () => prisma.category.create({ data: name() });
+    const newCategory = () => prisma.category.create({ data: { ...name(), slug: randomUUID() } });
     const newOptionType = () => prisma.optionType.create({ data: name() });
     const newProductBody = async () => {
       const f = await fixture();
-      return { name: 'Tee', description: 'x', categoryId: f.category.id, price: 5000, optionTypeIds: [f.size.id] };
+      return { name: `Tee ${randomUUID()}`, type: 'Tee', description: 'x', categoryId: f.category.id, price: 5000, optionTypeIds: [f.size.id] };
     };
     const sku = () => `SKU-${randomUUID()}`;
     return [
@@ -229,7 +229,7 @@ describe('OpenAPI document', () => {
       { route: 'POST /api/admin/categories', run: () => send('post', '/api/admin/categories') },
       { route: 'POST /api/admin/categories', run: async () => send('post', '/api/admin/categories', await newCategory()) },
       { route: 'PATCH /api/admin/categories/{id}', run: async () => send('patch', `/api/admin/categories/${(await newCategory()).id}`, name()) },
-      { route: 'PATCH /api/admin/categories/{id}', run: () => send('patch', '/api/admin/categories/nope') },
+      { route: 'PATCH /api/admin/categories/{id}', run: () => send('patch', '/api/admin/categories/nope', { slug: 'Bad Slug' }) },
       { route: 'PATCH /api/admin/categories/{id}', run: () => send('patch', '/api/admin/categories/nope', name()) },
       { route: 'PATCH /api/admin/categories/{id}', run: async () => send('patch', `/api/admin/categories/${(await newCategory()).id}`, await newCategory()) },
       { route: 'DELETE /api/admin/categories/{id}', run: async () => DELETE(`/api/admin/categories/${(await newCategory()).id}`) },
@@ -272,6 +272,7 @@ describe('OpenAPI document', () => {
       { route: 'GET /api/admin/products', run: async () => { await fixture(); return GET('/api/admin/products'); } },
       { route: 'POST /api/admin/products', run: async () => send('post', '/api/admin/products', await newProductBody()) },
       { route: 'POST /api/admin/products', run: () => send('post', '/api/admin/products') },
+      { route: 'POST /api/admin/products', run: async () => send('post', '/api/admin/products', { ...(await newProductBody()), slug: (await fixture()).product.slug }) },
       { route: 'GET /api/admin/products/{id}', run: async () => GET(`/api/admin/products/${(await fixture()).product.id}`) },
       { route: 'GET /api/admin/products/{id}', run: () => GET('/api/admin/products/nope') },
       { route: 'PATCH /api/admin/products/{id}', run: async () => send('patch', `/api/admin/products/${(await fixture()).product.id}`, { name: 'Renamed', archived: false }) },
@@ -305,9 +306,12 @@ describe('OpenAPI document', () => {
       { route: 'GET /api/categories', run: async () => { await fixture(); return guest().get('/api/categories'); } },
       { route: 'GET /api/option-types', run: async () => { await fixture(); return guest().get('/api/option-types'); } },
       { route: 'GET /api/products', run: async () => guest().get(`/api/products?categoryId=${(await fixture()).category.id}`) },
+      { route: 'GET /api/products', run: async () => guest().get(`/api/products?categorySlug=${(await fixture()).category.slug}&type=tee&sort=relevance&q=te`) },
+      { route: 'GET /api/products', run: () => guest().get('/api/products?sort=cheapest') },
       { route: 'GET /api/products', run: () => guest().get('/api/products?page=0') },
-      { route: 'GET /api/products/{id}', run: async () => guest().get(`/api/products/${(await fixture()).product.id}`) },
-      { route: 'GET /api/products/{id}', run: () => guest().get('/api/products/nope') },
+      { route: 'GET /api/products/{idOrSlug}', run: async () => guest().get(`/api/products/${(await fixture()).product.id}`) },
+      { route: 'GET /api/products/{idOrSlug}', run: async () => guest().get(`/api/products/${(await fixture()).product.slug}`) },
+      { route: 'GET /api/products/{idOrSlug}', run: () => guest().get('/api/products/nope') },
     ];
   };
 

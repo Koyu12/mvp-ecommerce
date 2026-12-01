@@ -81,9 +81,9 @@ describe('Payment', () => {
     await prisma.user.update({ where: { id: body.user.id }, data: { emailVerified: true } });
     await auth('/sign-in/email', { email, password: PASSWORD }).expect(200);
     const { body: address } = await a.post('/api/addresses').send(ADDRESS).expect(201);
-    const category = await prisma.category.create({ data: { name: `Cat ${randomUUID()}` } });
+    const category = await prisma.category.create({ data: { name: `Cat ${randomUUID()}`, slug: randomUUID() } });
     const product = await prisma.product.create({
-      data: { name: 'Basic tee', description: 'A tee', categoryId: category.id, price: 75_000, variants: { create: { sku: `SKU-${randomUUID()}`, stock: 10 } } },
+      data: { slug: randomUUID(), type: 'Tee', name: 'Basic tee', description: 'A tee', categoryId: category.id, price: 75_000, variants: { create: { sku: `SKU-${randomUUID()}`, stock: 10 } } },
       include: { variants: true },
     });
     const variant = product.variants[0]!;

@@ -24,10 +24,10 @@ export class ProductsController {
     return this.products.list();
   }
 
-  @ApiOperation({ summary: 'Add a Product. Images must be uploaded through /admin/uploads first' })
+  @ApiOperation({ summary: 'Add a Product. The slug is derived from the name when left out; a taken slug answers 409. Images must be uploaded through /admin/uploads first' })
   @ApiBody({ schema: zodSchema(ProductInput, 'input') })
   @ApiCreatedResponse({ schema: zodSchema(AdminProduct) })
-  @ApiErrors(400)
+  @ApiErrors(400, 409)
   @Post('products')
   create(@Body() body: unknown): Promise<AdminProduct> {
     return this.products.create(parseBody(ProductInput, body));

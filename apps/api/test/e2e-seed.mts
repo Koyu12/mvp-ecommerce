@@ -38,8 +38,8 @@ export async function seedE2e(prisma: PrismaClient) {
       },
     });
 
-    const category = await tx.category.upsert({ where: { name: 'E2E' }, create: { name: 'E2E' }, update: {} });
-    const product = { name: 'E2E Tee', description: 'Seeded for the checkout E2E test.', categoryId: category.id, price: 50000, archived: false };
+    const category = await tx.category.upsert({ where: { name: 'E2E' }, create: { name: 'E2E', slug: 'e2e' }, update: {} });
+    const product = { name: 'E2E Tee', slug: 'e2e-tee', type: 'Tee', description: 'Seeded for the checkout E2E test.', categoryId: category.id, price: 50000, archived: false };
     await tx.product.upsert({ where: { id: E2E_PRODUCT_ID }, create: { id: E2E_PRODUCT_ID, ...product }, update: product });
     await tx.variant.upsert({
       where: { sku: 'E2E-TEE' },

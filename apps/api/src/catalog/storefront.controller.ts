@@ -18,7 +18,7 @@ export class StorefrontController {
     private readonly optionTypesService: OptionTypesService,
   ) {}
 
-  @ApiOperation({ summary: 'Every Category by name. Public' })
+  @ApiOperation({ summary: 'Every Category (Line) by name, with its slug and description. Public' })
   @ApiOkResponse({ schema: zodSchema(z.array(Category)) })
   @Get('categories')
   categories(): Promise<Category[]> {
@@ -33,7 +33,7 @@ export class StorefrontController {
     return this.optionTypesService.list();
   }
 
-  @ApiOperation({ summary: 'A page of Products on sale, filtered by Category, name, price and Option values (optionValueIds is comma-separated). Public' })
+  @ApiOperation({ summary: 'A page of Products on sale, filtered by Category (id or Line slug), type, name, price and Option values (optionValueIds is comma-separated), sorted newest (default), price_asc, price_desc or relevance (names starting with q first, then names containing it; newest without q). Public' })
   @ApiQueryOf(StorefrontQuery)
   @ApiOkResponse({ schema: zodSchema(ProductPage) })
   @ApiErrors(400)
@@ -42,11 +42,11 @@ export class StorefrontController {
     return this.storefront.list(parseBody(StorefrontQuery, query));
   }
 
-  @ApiOperation({ summary: 'One Product on sale with its Variants on sale. Public' })
+  @ApiOperation({ summary: 'One Product on sale with its Variants on sale, by id or slug. Public' })
   @ApiOkResponse({ schema: zodSchema(StorefrontProduct) })
   @ApiErrors(404)
-  @Get('products/:id')
-  get(@Param('id') id: string): Promise<StorefrontProduct> {
-    return this.storefront.get(id);
+  @Get('products/:idOrSlug')
+  get(@Param('idOrSlug') idOrSlug: string): Promise<StorefrontProduct> {
+    return this.storefront.get(idOrSlug);
   }
 }
