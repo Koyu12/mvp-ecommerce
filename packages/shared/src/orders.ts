@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import type { Address } from './account';
+import { Address } from './account';
 import { required } from './text';
 
 // Checkout. The Cart is bought as a whole; prices and the Shipping fee always come from the database.
@@ -9,37 +9,44 @@ export type CheckoutInput = z.input<typeof CheckoutInput>;
 export const IdempotencyKey = z.string().trim().min(1).max(100);
 
 export const ORDER_STATUSES = ['pending_payment', 'paid', 'shipped', 'completed', 'cancelled', 'expired'] as const;
-export type OrderStatus = (typeof ORDER_STATUSES)[number];
+export const OrderStatus = z.enum(ORDER_STATUSES);
+export type OrderStatus = z.infer<typeof OrderStatus>;
 
+// Response schemas: they document the API and drive the contract test; nothing parses a real response with them.
 // A copy of the Variant as it was at checkout, so later catalog edits never change the Order.
-export type OrderItem = {
-  variantId: string;
-  productName: string;
-  sku: string;
-  options: string[];
-  unitPrice: number;
-  quantity: number;
-  lineTotal: number;
-};
-export type OrderSummary = {
-  id: string;
-  number: string;
-  status: OrderStatus;
-  total: number;
-  createdAt: string;
-};
-export type Order = OrderSummary & {
-  items: OrderItem[];
-  subtotal: number;
-  shippingFee: number;
-  // The Address copied at checkout.
-  address: Omit<Address, 'id'>;
+export const OrderItem = z.object({
+  variantId: z.string(),
+  productName: z.string(),
+  sku: z.string(),
+  options: z.array(z.string()),
+  unitPrice: z.number().int(),
+  quantity: z.number().int(),
+  lineTotal: z.number().int(),
+});
+export type OrderItem = z.infer<typeof OrderItem>;
+export const OrderSummary = z.object({
+  id: z.string(),
+  number: z.string(),
+  status: OrderStatus,
+  total: z.number().int(),
+  createdAt: z.iso.datetime(),
+});
+export type OrderSummary = z.infer<typeof OrderSummary>;
+// The Address copied at checkout.
+export const OrderAddress = Address.omit({ id: true });
+export const Shipment = z.object({ courier: z.string(), trackingNumber: z.string(), shippedAt: z.iso.datetime() });
+export type Shipment = z.infer<typeof Shipment>;
+export const Order = OrderSummary.extend({
+  items: z.array(OrderItem),
+  subtotal: z.number().int(),
+  shippingFee: z.number().int(),
+  address: OrderAddress,
   // The payment page; "pay now" while the Order is pending_payment. Null until the payment is created.
-  paymentUrl: string | null;
+  paymentUrl: z.string().nullable(),
   // Set when the Order is shipped.
-  shipment: Shipment | null;
-};
-export type Shipment = { courier: string; trackingNumber: string; shippedAt: string };
+  shipment: Shipment.nullable(),
+});
+export type Order = z.infer<typeof Order>;
 
 // Admin Order management. Dates are Jakarta days (YYYY-MM-DD), both ends inclusive, matched on when the Order was placed.
 export const AdminOrderQuery = z.object({
@@ -48,14 +55,32 @@ export const AdminOrderQuery = z.object({
   to: z.iso.date().optional(),
 });
 export type AdminOrderQuery = z.input<typeof AdminOrderQuery>;
-export type OrderCustomer = { name: string; email: string };
-export type AdminOrderSummary = OrderSummary & { customer: OrderCustomer };
-export type AdminOrder = Order & { customer: OrderCustomer };
+export const OrderCustomer = z.object({ name: z.string(), email: z.string() });
+export type OrderCustomer = z.infer<typeof OrderCustomer>;
+export const AdminOrderSummary = OrderSummary.extend({ customer: OrderCustomer });
+export type AdminOrderSummary = z.infer<typeof AdminOrderSummary>;
+export const AdminOrder = Order.extend({ customer: OrderCustomer });
+export type AdminOrder = z.infer<typeof AdminOrder>;
 export const ShipInput = z.object({ courier: required(50), trackingNumber: required(100) });
 export type ShipInput = z.input<typeof ShipInput>;
 
 // Why checkout refused a Cart line: not enough Stock, or no longer sold.
-export type ShortItem = { variantId: string; sku: string; productName: string; requested: number; available: number; archived: boolean };
+export const ShortItem = z.object({
+  variantId: z.string(),
+  sku: z.string(),
+  productName: z.string(),
+  requested: z.number().int(),
+  available: z.number().int(),
+  archived: z.boolean(),
+});
+export type ShortItem = z.infer<typeof ShortItem>;
+// The 409 body of checkout when Stock is short: Nest's error body plus the lines that failed.
+export const ShortItemsConflict = z.object({
+  statusCode: z.literal(409),
+  error: z.string(),
+  message: z.string(),
+  shortItems: z.array(ShortItem),
+});
 
 export const orderTotal = (items: { unitPrice: number; quantity: number }[], shippingFee: number) =>
   items.reduce((sum, i) => sum + i.unitPrice * i.quantity, 0) + shippingFee;

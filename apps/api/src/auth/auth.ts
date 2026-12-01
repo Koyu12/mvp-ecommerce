@@ -1,9 +1,10 @@
 import { betterAuth } from 'better-auth';
 import { prismaAdapter } from 'better-auth/adapters/prisma';
 import { APIError, createAuthMiddleware } from 'better-auth/api';
-import { admin } from 'better-auth/plugins';
+import { admin, openAPI } from 'better-auth/plugins';
 import { createAccessControl } from 'better-auth/plugins/access';
 import { ADMIN, isAdmin, normaliseEmail } from '@mvp/shared';
+import { docsEnabled } from '../common/docs';
 import { Clock } from '../infra/clock';
 import { EmailQueue } from '../email/email.queue';
 import { PrismaService } from '../infra/prisma.service';
@@ -46,6 +47,8 @@ export function createAuth(prisma: PrismaService, emails: EmailQueue, clock: Clo
     plugins: [
       // Adds `role` and the /admin/* routes, open to Admins only and limited by `roles` above.
       admin({ ac, roles, defaultRole: 'customer', adminRoles: [ADMIN] }),
+      // Describes /api/auth/* for /docs-json. Off with the docs; its own Scalar page is off always.
+      ...(docsEnabled() ? [openAPI({ disableDefaultReference: true })] : []),
     ],
     emailAndPassword: {
       enabled: true,

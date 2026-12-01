@@ -6,6 +6,7 @@ import { Auth, AUTH } from './auth/auth';
 import { AuthModule } from './auth/auth.module';
 import { CartModule } from './cart/cart.module';
 import { CatalogModule } from './catalog/catalog.module';
+import { setupDocs } from './common/docs';
 import { EmailModule } from './email/email.module';
 import { HealthModule } from './health/health.module';
 import { InfraModule } from './infra/infra.module';
@@ -44,6 +45,7 @@ export function configureApp<T extends INestApplication>(app: T): T {
   // Mounted before init() so it runs ahead of Nest's body parser: Better Auth reads the raw body itself.
   app.use('/api/auth', toNodeHandler(app.get<Auth>(AUTH)));
   app.setGlobalPrefix('api');
+  setupDocs(app, app.get<Auth>(AUTH));
   app.enableShutdownHooks();
   return app;
 }

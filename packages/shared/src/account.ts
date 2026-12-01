@@ -20,4 +20,15 @@ export type AddressInput = z.input<typeof AddressInput>;
 export const AddressUpdate = AddressInput.partial();
 
 // A saved Address: the parsed input fields, every one present (line2 may be null), plus its id.
-export type Address = { id: string } & Required<z.output<typeof AddressInput>>;
+// A response schema: it documents the API and drives the contract test; nothing parses a real response with it.
+export const Address = z.object({
+  id: z.string(),
+  recipientName: z.string(),
+  phone: z.string(),
+  line1: z.string(),
+  line2: z.string().nullable(),
+  city: z.string(),
+  region: z.string(),
+  postalCode: z.string(),
+});
+export type Address = z.infer<typeof Address>;
