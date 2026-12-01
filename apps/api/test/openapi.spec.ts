@@ -138,7 +138,7 @@ describe('OpenAPI document', () => {
     const c = await customer();
     const tee = await variant();
     await c.a.post('/api/cart/items').send({ variantId: tee.id, quantity: 2 }).expect(200);
-    const { body } = await c.a.post('/api/orders').set('Idempotency-Key', randomUUID()).send({ addressId: c.address.id }).expect(201);
+    const { body } = await c.a.post('/api/orders').set('Idempotency-Key', randomUUID()).send({ addressId: c.address.id, paymentMethod: 'qris' }).expect(201);
     if (status !== 'pending_payment') {
       const shipped = status === 'shipped' ? { courier: 'JNE', trackingNumber: 'JNE1', shippedAt: new Date() } : {};
       await prisma.order.update({ where: { id: body.id }, data: { status, ...shipped } });
@@ -168,11 +168,11 @@ describe('OpenAPI document', () => {
     const guest = () => t.http();
     return [
       // Checkout
-      { route: 'POST /api/orders', run: async () => { const c = await customer(); const v = await variant(); await c.a.post('/api/cart/items').send({ variantId: v.id, quantity: 1 }); return c.a.post('/api/orders').set('Idempotency-Key', randomUUID()).send({ addressId: c.address.id }); } },
-      { route: 'POST /api/orders', run: async () => { const c = await customer(); return c.a.post('/api/orders').send({ addressId: c.address.id }); } },
-      { route: 'POST /api/orders', run: async () => { const c = await customer(); return c.a.post('/api/orders').set('Idempotency-Key', randomUUID()).send({ addressId: 'nope' }); } },
-      { route: 'POST /api/orders', run: async () => { const c = await customer(); const v = await variant(1); await c.a.post('/api/cart/items').send({ variantId: v.id, quantity: 1 }); await prisma.variant.update({ where: { id: v.id }, data: { stock: 0 } }); return c.a.post('/api/orders').set('Idempotency-Key', randomUUID()).send({ addressId: c.address.id }); } },
-      { route: 'POST /api/orders', run: async () => { const c = await customer(); const v = await variant(); await c.a.post('/api/cart/items').send({ variantId: v.id, quantity: 1 }); t.payments.failNext = 1; return c.a.post('/api/orders').set('Idempotency-Key', randomUUID()).send({ addressId: c.address.id }); } },
+      { route: 'POST /api/orders', run: async () => { const c = await customer(); const v = await variant(); await c.a.post('/api/cart/items').send({ variantId: v.id, quantity: 1 }); return c.a.post('/api/orders').set('Idempotency-Key', randomUUID()).send({ addressId: c.address.id, paymentMethod: 'qris' }); } },
+      { route: 'POST /api/orders', run: async () => { const c = await customer(); return c.a.post('/api/orders').send({ addressId: c.address.id, paymentMethod: 'qris' }); } },
+      { route: 'POST /api/orders', run: async () => { const c = await customer(); return c.a.post('/api/orders').set('Idempotency-Key', randomUUID()).send({ addressId: 'nope', paymentMethod: 'qris' }); } },
+      { route: 'POST /api/orders', run: async () => { const c = await customer(); const v = await variant(1); await c.a.post('/api/cart/items').send({ variantId: v.id, quantity: 1 }); await prisma.variant.update({ where: { id: v.id }, data: { stock: 0 } }); return c.a.post('/api/orders').set('Idempotency-Key', randomUUID()).send({ addressId: c.address.id, paymentMethod: 'qris' }); } },
+      { route: 'POST /api/orders', run: async () => { const c = await customer(); const v = await variant(); await c.a.post('/api/cart/items').send({ variantId: v.id, quantity: 1 }); t.payments.failNext = 1; return c.a.post('/api/orders').set('Idempotency-Key', randomUUID()).send({ addressId: c.address.id, paymentMethod: 'qris' }); } },
       // The Customer's Orders
       { route: 'GET /api/orders', run: async () => (await order()).a.get('/api/orders') },
       { route: 'GET /api/orders/{id}', run: async () => { const o = await order('shipped'); return o.a.get(`/api/orders/${o.id}`); } },

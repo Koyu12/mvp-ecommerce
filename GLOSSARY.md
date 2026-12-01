@@ -73,11 +73,11 @@ The Customer's saved selection of Variants and quantities, kept on the server. E
 _Avoid_: Basket, bag
 
 **Order**:
-A Customer's confirmed purchase of one or more Variants, created at checkout and paid online.
+A Customer's confirmed purchase of one or more Variants, created at checkout and paid online. It records when it was paid (`paidAt`).
 _Avoid_: Purchase, transaction
 
 **Order number**:
-The human-readable identifier of an Order (for example `ORD-20261125-0001`), shown to Customers and used as the payment invoice number.
+The human-readable identifier of an Order, `RK-YYMMDD-NNNN` on the Jakarta day it was placed (for example `RK-261125-0001`), shown to Customers and used as the payment invoice number. Orders placed before the Raku redesign keep their `ORD-YYYYMMDD-NNNN` numbers.
 _Avoid_: Order ID, invoice ID, reference
 
 **Order total**:
@@ -85,19 +85,27 @@ The sum of an Order's items plus the Shipping fee. Prices include tax; there is 
 _Avoid_: Grand total, amount due
 
 **Order item**:
-One line of an Order. It stores a copy of the Variant's name, SKU, options and unit price as they were at checkout, so later edits to the Product never change the Order.
-_Avoid_: Line, cart item
+One line of an Order. It stores a copy of the Variant's name, SKU, options, image and unit price as they were at checkout, so later edits to the Product never change the Order.
+_Avoid_: Line (that is a Category), cart item
 
 **Order status**:
 Where an Order is in its life: `pending_payment`, `paid`, `shipped`, `completed`, `cancelled`, or `expired`. An Order can be cancelled only before it is `shipped`; `expired` means unpaid past its deadline. A `shipped` Order becomes `completed` when the Customer confirms receipt, the Admin completes it, or 7 days pass.
 _Avoid_: State, stage
+
+**Payment window**:
+The 24 hours after an Order is placed in which it can be paid. Past it, an unpaid Order expires and its Reservation is released. The deadline (`payBefore`) is shown only while the Order is `pending_payment`.
+_Avoid_: Timeout, grace period
+
+**Payment method**:
+The kind of payment the Customer picks at checkout: `qris`, `ewallet`, `va` (virtual account) or `card`. The payment page offers only that kind, and "Pay now" reuses it. Orders placed before it was asked have none.
+_Avoid_: Payment type, channel
 
 **Reservation**:
 A temporary hold on Stock for an Order that is `pending_payment`, released if the Order is cancelled or expires.
 _Avoid_: Lock, allocation
 
 **Address**:
-A delivery location saved in a Customer's address book. The Address chosen at checkout is copied onto the Order.
+A delivery location saved in a Customer's address book, with an optional district and an optional note for the courier. The Address chosen at checkout is copied onto the Order.
 _Avoid_: Location, shipping details
 
 **Province**:

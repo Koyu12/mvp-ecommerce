@@ -1,6 +1,7 @@
 import { createHash, randomUUID } from 'node:crypto';
 import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { PAYMENT_WINDOW_MS } from '@mvp/shared';
 import { PrismaService } from '../src/infra/prisma.service';
 import { isPaidStatus, notificationSignature, snapTransaction } from '../src/payments/midtrans';
 import { createTestApp, TestApp } from './test-app';
@@ -43,7 +44,7 @@ describe('Snap transaction body', () => {
       ],
       customer: { name: 'Budi', email: 'budi@example.com', phone: '0812' },
       startTime: new Date('2026-11-26T07:05:00Z'),
-      expiryMinutes: 30,
+      expiryMinutes: 1440,
       finishUrl: 'http://localhost:3000/orders/o1',
     });
     expect(body).toEqual({
@@ -53,9 +54,26 @@ describe('Snap transaction body', () => {
         { id: 'SHIPPING', name: 'Shipping fee', price: 10_000, quantity: 1 },
       ],
       customer_details: { first_name: 'Budi', email: 'budi@example.com', phone: '0812' },
-      expiry: { start_time: '2026-11-26 14:05:00 +0700', unit: 'minutes', duration: 30 },
+      expiry: { start_time: '2026-11-26 14:05:00 +0700', unit: 'minutes', duration: 1440 },
       callbacks: { finish: 'http://localhost:3000/orders/o1' },
     });
+  });
+
+  it('limits Snap to the kind of payment the Customer chose, and to nothing when none was chosen', () => {
+    const base = {
+      orderNumber: 'RK-261126-0001',
+      total: 1000,
+      items: [{ id: 'SKU-1', name: 'Tee', price: 1000, quantity: 1 }],
+      customer: { name: 'Budi', email: 'budi@example.com', phone: '0812' },
+      startTime: new Date('2026-11-26T07:05:00Z'),
+      expiryMinutes: 1440,
+      finishUrl: 'http://localhost:3000/orders/o1',
+    };
+    expect(snapTransaction({ ...base, method: 'qris' }).enabled_payments).toEqual(['other_qris']);
+    expect(snapTransaction({ ...base, method: 'ewallet' }).enabled_payments).toEqual(['gopay', 'shopeepay', 'dana', 'ovo']);
+    expect(snapTransaction({ ...base, method: 'va' }).enabled_payments).toEqual(['bca_va', 'bni_va', 'bri_va', 'permata_va', 'cimb_va', 'echannel']);
+    expect(snapTransaction({ ...base, method: 'card' }).enabled_payments).toEqual(['credit_card']);
+    expect(snapTransaction(base)).not.toHaveProperty('enabled_payments');
   });
 });
 
@@ -88,7 +106,7 @@ describe('Payment', () => {
     });
     const variant = product.variants[0]!;
     await a.post('/api/cart/items').send({ variantId: variant.id, quantity: 2 }).expect(200);
-    const checkout = (key = randomUUID()) => a.post('/api/orders').set('Idempotency-Key', key).send({ addressId: address.id });
+    const checkout = (key = randomUUID(), paymentMethod = 'qris') => a.post('/api/orders').set('Idempotency-Key', key).send({ addressId: address.id, paymentMethod });
     const mails = (subject: string) => t.mailbox.sent.filter((m) => m.to === email && String(m.subject).startsWith(subject));
     return { a, email, variant, checkout, mails };
   };
@@ -115,7 +133,7 @@ describe('Payment', () => {
   // Give any duplicate job time to arrive before asserting there is none.
   const settle = () => new Promise((r) => setTimeout(r, 1_000));
 
-  it('creates a Snap payment expiring 30 minutes after Order creation, and returns its redirect for "pay now"', async () => {
+  it('creates a Snap payment expiring 24 hours after Order creation, and returns its redirect for "pay now"', async () => {
     const c = await customer();
     const key = randomUUID();
     const { body: order } = await c.checkout(key).expect(201);
@@ -124,7 +142,8 @@ describe('Payment', () => {
     expect(request).toMatchObject({
       total: order.total,
       startTime: new Date(order.createdAt),
-      expiryMinutes: 30,
+      expiryMinutes: 1440,
+      method: 'qris',
       customer: { name: 'Ann', email: c.email, phone: '0812' },
       finishUrl: `http://localhost:3000/orders/${order.id}`,
       items: [
@@ -148,8 +167,8 @@ describe('Payment', () => {
     await vi.waitFor(() => expect(c.mails(`Order ${order.number} created`)).toHaveLength(1), { timeout: 15_000 });
     const text = String(c.mails(`Order ${order.number} created`)[0]!.text);
     expect(text).toContain(`Pay now: https://pay.test/${order.number}`);
-    // 30 minutes after 17:00 WIB (10:00 UTC).
-    expect(text).toContain('Please pay by 2026-06-15 17:30 WIB');
+    // 24 hours after 17:00 WIB (10:00 UTC).
+    expect(text).toContain('Please pay by 2026-06-16 17:00 WIB');
   });
 
   it('answers 502 when the gateway fails, still emails the Order with its page link, and a retry with the same key starts the payment', async () => {
@@ -171,7 +190,7 @@ describe('Payment', () => {
     const c = await customer();
     const other = await customer();
     t.payments.failNext = 1;
-    await c.checkout().expect(502);
+    await c.checkout(randomUUID(), 'va').expect(502);
     const [placed] = await prisma.order.findMany({ where: { user: { email: c.email } } });
     const pay = (agent = c.a) => agent.post(`/api/orders/${placed!.id}/pay`);
 
@@ -182,10 +201,13 @@ describe('Payment', () => {
     // A repeat answers the same page without a second Snap payment.
     await pay().expect(200).expect((r) => expect(r.body.paymentUrl).toBe(order.paymentUrl));
     expect(t.payments.requests.filter((r) => r.orderNumber === placed!.number)).toHaveLength(1);
+    // "Pay now" reuses the method chosen at checkout.
+    expect(order.paymentMethod).toBe('va');
+    expect(t.payments.requests.find((r) => r.orderNumber === placed!.number)!.method).toBe('va');
 
-    t.clock.advance(30 * 60_000);
+    t.clock.advance(PAYMENT_WINDOW_MS);
     await pay().expect(409);
-    t.clock.advance(-30 * 60_000);
+    t.clock.advance(-PAYMENT_WINDOW_MS);
     await c.a.post(`/api/orders/${placed!.id}/cancel`).expect(200);
     await pay().expect(409);
   });
@@ -198,6 +220,10 @@ describe('Payment', () => {
 
     await notify(order).expect(200);
     expect(await statusOf(order.id)).toBe('paid');
+    // The paid time is the Clock's, and a paid Order has no deadline any more.
+    await c.a.get(`/api/orders/${order.id}`).expect(200).expect((r) => {
+      expect(r.body).toMatchObject({ status: 'paid', paidAt: t.clock.now().toISOString(), payBefore: null });
+    });
     await vi.waitFor(() => {
       expect(c.mails('Payment received')).toHaveLength(1);
       expect(adminMails(order.number)).toHaveLength(1);

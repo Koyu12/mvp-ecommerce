@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { StockState } from './catalog';
+import { CategoryRef, StockState } from './catalog';
 
 // Cart. It holds Variants and quantities only; prices and Stock are read live on every Cart read.
 export const MAX_CART_QUANTITY = 99;
@@ -15,7 +15,12 @@ export type CartAvailability = z.infer<typeof CartAvailability>;
 export const CartLine = z.object({
   variantId: z.string(),
   productId: z.string(),
+  productSlug: z.string(),
   productName: z.string(),
+  // The Line, so the Cart can show "Calm · EU 43".
+  category: CategoryRef,
+  // The Variant's image, else the Product's main image; null if neither has one.
+  image: z.string().nullable(),
   sku: z.string(),
   options: z.array(z.string()),
   quantity: z.int(),

@@ -1,10 +1,20 @@
 import { createHash, timingSafeEqual } from 'node:crypto';
 import { Injectable } from '@nestjs/common';
+import type { PaymentMethod } from '@mvp/shared';
 import { MidtransError, Snap } from 'midtrans-client';
 import { PaymentGateway, type PaymentRequest, type PaymentStatus } from './payment-gateway';
 
 // Midtrans wants WIB (UTC+7) wall-clock time with an explicit offset.
 const toMidtransTime = (d: Date) => `${new Date(d.getTime() + 7 * 3600_000).toISOString().slice(0, 19).replace('T', ' ')} +0700`;
+
+// Snap `enabled_payments` codes for each kind of payment (docs.midtrans.com/reference/request-body-json-parameter).
+// qris is Snap's "other_qris"; GoPay and ShopeePay QRIS are under ewallet.
+export const ENABLED_PAYMENTS: Record<PaymentMethod, string[]> = {
+  qris: ['other_qris'],
+  ewallet: ['gopay', 'shopeepay', 'dana', 'ovo'],
+  va: ['bca_va', 'bni_va', 'bri_va', 'permata_va', 'cimb_va', 'echannel'],
+  card: ['credit_card'],
+};
 
 // The Snap create-transaction body. Midtrans caps item ids and names at 50 characters.
 export const snapTransaction = (r: PaymentRequest) => ({
@@ -13,6 +23,7 @@ export const snapTransaction = (r: PaymentRequest) => ({
   customer_details: { first_name: r.customer.name, email: r.customer.email, phone: r.customer.phone },
   // Without start_time the countdown starts when the Customer picks a method, not at Order creation.
   expiry: { start_time: toMidtransTime(r.startTime), unit: 'minutes', duration: r.expiryMinutes },
+  ...(r.method && { enabled_payments: ENABLED_PAYMENTS[r.method] }),
   callbacks: { finish: r.finishUrl },
 });
 

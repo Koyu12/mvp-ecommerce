@@ -27,7 +27,7 @@ export default function CheckoutPage() {
 
   const { onSubmit, error, pending } = useSubmit(async (form) => {
     setShort([]);
-    const result = await api<Order>('/orders', 'POST', { addressId: String(form.get('addressId')) }, { 'Idempotency-Key': idempotencyKey });
+    const result = await api<Order>('/orders', 'POST', { addressId: String(form.get('addressId')), paymentMethod: String(form.get('paymentMethod')) }, { 'Idempotency-Key': idempotencyKey });
     // Off to the Midtrans payment page; it sends the Customer back to the Order when done.
     if (result.data?.paymentUrl) window.location.assign(result.data.paymentUrl);
     else if (result.data) router.push(`/orders/${result.data.id}`);
@@ -73,6 +73,15 @@ export default function CheckoutPage() {
               </label>
             ))}
           </fieldset>
+          <label>
+            Payment{' '}
+            <select name="paymentMethod" defaultValue="qris">
+              <option value="qris">QRIS</option>
+              <option value="ewallet">E-wallet</option>
+              <option value="va">Virtual account</option>
+              <option value="card">Card</option>
+            </select>
+          </label>
           {error && <p role="alert">{error}</p>}
           {short.length > 0 && (
             <ul role="alert">

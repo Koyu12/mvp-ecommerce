@@ -42,7 +42,7 @@ describe('Unpaid Order expiry', () => {
     });
     const variant = product.variants[0]!;
     await a.post('/api/cart/items').send({ variantId: variant.id, quantity: 2 }).expect(200);
-    const { body: order } = await a.post('/api/orders').set('Idempotency-Key', randomUUID()).send({ addressId: address.id }).expect(201);
+    const { body: order } = await a.post('/api/orders').set('Idempotency-Key', randomUUID()).send({ addressId: address.id, paymentMethod: 'qris' }).expect(201);
     const stock = async () => (await prisma.variant.findUniqueOrThrow({ where: { id: variant.id } })).stock;
     const status = async () => (await prisma.order.findUniqueOrThrow({ where: { id: order.id } })).status;
     expect(await stock()).toBe(8);

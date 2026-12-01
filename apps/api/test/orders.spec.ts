@@ -20,11 +20,11 @@ describe('Order total', () => {
 });
 
 describe('Order number', () => {
-  it('is ORD-YYYYMMDD-NNNN on the Jakarta date, padded to four digits', () => {
-    expect(formatOrderNumber(new Date('2026-11-25T03:00:00Z'), 1)).toBe('ORD-20261125-0001');
+  it('is RK-YYMMDD-NNNN on the Jakarta date, padded to four digits', () => {
+    expect(formatOrderNumber(new Date('2026-11-25T03:00:00Z'), 1)).toBe('RK-261125-0001');
     // 18:00 UTC is already the next day in Jakarta (UTC+7).
-    expect(formatOrderNumber(new Date('2026-11-25T18:00:00Z'), 42)).toBe('ORD-20261126-0042');
-    expect(formatOrderNumber(new Date('2026-11-25T03:00:00Z'), 12345)).toBe('ORD-20261125-12345');
+    expect(formatOrderNumber(new Date('2026-11-25T18:00:00Z'), 42)).toBe('RK-261126-0042');
+    expect(formatOrderNumber(new Date('2026-11-25T03:00:00Z'), 12345)).toBe('RK-261125-12345');
   });
 });
 
@@ -43,7 +43,16 @@ describe('Checkout and Orders', () => {
     vi.unstubAllGlobals();
   });
 
-  const ADDRESS = { recipientName: 'Ann', phone: '0812', line1: 'Jl. Merdeka 1', city: 'Jakarta', region: 'DKI Jakarta', postalCode: '10110' };
+  const ADDRESS = {
+    recipientName: 'Ann',
+    phone: '0812',
+    line1: 'Jl. Merdeka 1',
+    district: 'Menteng',
+    city: 'Jakarta',
+    region: 'DKI Jakarta',
+    postalCode: '10110',
+    note: 'Leave with the guard',
+  };
 
   // A verified, signed-in Customer with one saved Address.
   const customer = async () => {
@@ -56,7 +65,7 @@ describe('Checkout and Orders', () => {
     await auth('/sign-in/email', { email, password: PASSWORD }).expect(200);
     const { body: address } = await a.post('/api/addresses').send(ADDRESS).expect(201);
     const addToCart = (variantId: string, quantity: number) => a.post('/api/cart/items').send({ variantId, quantity }).expect(200);
-    const checkout = (key: string | null = randomUUID(), body: object = { addressId: address.id }) => {
+    const checkout = (key: string | null = randomUUID(), body: object = { addressId: address.id, paymentMethod: 'qris' }) => {
       const req = a.post('/api/orders');
       return key === null ? req.send(body) : req.set('Idempotency-Key', key).send(body);
     };
@@ -65,7 +74,7 @@ describe('Checkout and Orders', () => {
   };
 
   // Fixtures go straight to the database; the Admin API that writes them is covered in catalog.spec.ts.
-  const variant = async (opts: { productPrice?: number; price?: number | null; stock?: number; name?: string } = {}) => {
+  const variant = async (opts: { productPrice?: number; price?: number | null; stock?: number; name?: string; image?: string; productImage?: string } = {}) => {
     const category = await prisma.category.create({ data: { name: `Cat ${randomUUID()}`, slug: randomUUID() } });
     const size = await prisma.optionType.create({ data: { name: `Size ${randomUUID()}`, values: { create: { value: 'M' } } }, include: { values: true } });
     const product = await prisma.product.create({
@@ -74,9 +83,10 @@ describe('Checkout and Orders', () => {
         description: 'A tee',
         categoryId: category.id,
         price: opts.productPrice ?? 100_000,
+        images: opts.productImage ? [opts.productImage] : [],
         optionTypes: { connect: { id: size.id } },
         variants: {
-          create: { sku: `SKU-${randomUUID()}`, stock: opts.stock ?? 10, price: opts.price ?? null, optionValues: { connect: { id: size.values[0]!.id } } },
+          create: { sku: `SKU-${randomUUID()}`, stock: opts.stock ?? 10, price: opts.price ?? null, image: opts.image, optionValues: { connect: { id: size.values[0]!.id } } },
         },
       },
       include: { variants: true },
@@ -88,15 +98,15 @@ describe('Checkout and Orders', () => {
 
   it('creates a pending Order from the Cart at database prices, reserves Stock and empties the Cart', async () => {
     const c = await customer();
-    const tee = await variant({ productPrice: 100_000, stock: 5, name: 'Basic tee' });
-    const xl = await variant({ productPrice: 100_000, price: 120_000, stock: 2 });
+    const tee = await variant({ productPrice: 100_000, stock: 5, name: 'Basic tee', image: 'https://img.test/tee-red.webp', productImage: 'https://img.test/tee.webp' });
+    const xl = await variant({ productPrice: 100_000, price: 120_000, stock: 2, productImage: 'https://img.test/xl.webp' });
     await c.addToCart(tee.id, 3);
     await c.addToCart(xl.id, 1);
     const fee = await shippingFee();
 
     // Prices sent by the client are ignored.
     const { body: order } = await c
-      .checkout(randomUUID(), { addressId: c.address.id, total: 1, shippingFee: 0, items: [{ variantId: tee.id, unitPrice: 1 }] })
+      .checkout(randomUUID(), { addressId: c.address.id, paymentMethod: 'qris', total: 1, shippingFee: 0, items: [{ variantId: tee.id, unitPrice: 1 }] })
       .expect(201);
     expect(order).toMatchObject({
       status: 'pending_payment',
@@ -104,11 +114,15 @@ describe('Checkout and Orders', () => {
       shippingFee: fee,
       total: 420_000 + fee,
       address: { ...ADDRESS, line2: null },
+      paymentMethod: 'qris',
+      paidAt: null,
+      payBefore: new Date(Date.parse(order.createdAt) + PAYMENT_WINDOW_MS).toISOString(),
     });
-    expect(order.number).toMatch(/^ORD-\d{8}-\d{4,}$/);
+    expect(order.number).toMatch(/^RK-\d{6}-\d{4,}$/);
+    // The image is the Variant's, else the Product's main one, copied at checkout.
     expect(order.items).toEqual([
-      { variantId: tee.id, productName: 'Basic tee', sku: tee.sku, options: ['M'], unitPrice: 100_000, quantity: 3, lineTotal: 300_000 },
-      { variantId: xl.id, productName: 'Tee', sku: xl.sku, options: ['M'], unitPrice: 120_000, quantity: 1, lineTotal: 120_000 },
+      { variantId: tee.id, productName: 'Basic tee', sku: tee.sku, options: ['M'], image: 'https://img.test/tee-red.webp', unitPrice: 100_000, quantity: 3, lineTotal: 300_000 },
+      { variantId: xl.id, productName: 'Tee', sku: xl.sku, options: ['M'], image: 'https://img.test/xl.webp', unitPrice: 120_000, quantity: 1, lineTotal: 120_000 },
     ]);
     expect(await stockOf(tee.id)).toBe(2);
     expect(await stockOf(xl.id)).toBe(1);
@@ -214,7 +228,7 @@ describe('Checkout and Orders', () => {
     await c.checkout().expect(400);
     const tee = await variant({ stock: 3 });
     await c.addToCart(tee.id, 1);
-    await c.checkout(randomUUID(), { addressId: other.address.id }).expect(404);
+    await c.checkout(randomUUID(), { addressId: other.address.id, paymentMethod: 'qris' }).expect(404);
     await c.checkout(randomUUID(), {}).expect(400);
     expect(await stockOf(tee.id)).toBe(3);
   });
@@ -231,8 +245,24 @@ describe('Checkout and Orders', () => {
 
     const { body: list } = await ann.a.get('/api/orders').expect(200);
     expect(list).toEqual([
-      { id: newer.id, number: newer.number, status: 'pending_payment', total: newer.total, createdAt: newer.createdAt },
-      { id: older.id, number: older.number, status: 'pending_payment', total: older.total, createdAt: older.createdAt },
+      {
+        id: newer.id,
+        number: newer.number,
+        status: 'pending_payment',
+        total: newer.total,
+        createdAt: newer.createdAt,
+        payBefore: new Date(Date.parse(newer.createdAt) + PAYMENT_WINDOW_MS).toISOString(),
+        items: [{ productName: 'Tee', options: ['M'], quantity: 2, image: null }],
+      },
+      {
+        id: older.id,
+        number: older.number,
+        status: 'pending_payment',
+        total: older.total,
+        createdAt: older.createdAt,
+        payBefore: new Date(Date.parse(older.createdAt) + PAYMENT_WINDOW_MS).toISOString(),
+        items: [{ productName: 'Tee', options: ['M'], quantity: 1, image: null }],
+      },
     ]);
     expect(newer.number).not.toBe(older.number);
 
@@ -241,7 +271,7 @@ describe('Checkout and Orders', () => {
     const guest = request(t.app.getHttpServer());
     await guest.get('/api/orders').expect(401);
     await guest.get(`/api/orders/${older.id}`).expect(401);
-    await guest.post('/api/orders').set('Idempotency-Key', randomUUID()).send({ addressId: ann.address.id }).expect(401);
+    await guest.post('/api/orders').set('Idempotency-Key', randomUUID()).send({ addressId: ann.address.id, paymentMethod: 'qris' }).expect(401);
   });
 
   it('lets a Customer cancel their pending Order, returning Stock once however often they repeat it', async () => {
@@ -362,6 +392,8 @@ describe('Checkout and Orders', () => {
         status: 'paid',
         total: a.order.total,
         createdAt: '2026-03-10T05:00:00.000Z',
+        payBefore: null,
+        items: [{ productName: 'Tee', options: ['M'], quantity: 2, image: null }],
         customer: { name: 'Ann Customer', email: a.c.email },
       });
       await admin.get('/api/admin/orders?status=lost').expect(400);

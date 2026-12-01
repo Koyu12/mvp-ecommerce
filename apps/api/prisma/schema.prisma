@@ -93,9 +93,13 @@ model Address {
   phone         String
   line1         String
   line2         String?
+  // District (kecamatan); optional so Addresses saved before it existed stay valid.
+  district      String?
   city          String
   region        String
   postalCode    String
+  // A note for the courier.
+  note          String?
   createdAt     DateTime @default(now())
   updatedAt     DateTime @updatedAt
 
@@ -217,6 +221,14 @@ model CartItem {
   @@map("cart_item")
 }
 
+// How the Customer chose to pay at checkout; Snap shows only that kind of method.
+enum PaymentMethod {
+  qris
+  ewallet
+  va
+  card
+}
+
 enum OrderStatus {
   pending_payment
   paid
@@ -230,7 +242,7 @@ enum OrderStatus {
 // so later catalog, settings or address-book edits never change it. All amounts are integer IDR.
 model Order {
   id             String      @id @default(cuid())
-  // ORD-YYYYMMDD-NNNN, shown to the Customer and used as the payment invoice number.
+  // RK-YYMMDD-NNNN (ORD-YYYYMMDD-NNNN before the Raku redesign), shown to the Customer and used as the payment invoice number.
   number         String      @unique
   userId         String
   user           User        @relation(fields: [userId], references: [id], onDelete: Restrict)
@@ -245,9 +257,15 @@ model Order {
   phone          String
   line1          String
   line2          String?
+  district       String?
   city           String
   region         String
   postalCode     String
+  note           String?
+  // The kind of payment the Customer chose; null on Orders placed before it was asked.
+  paymentMethod  PaymentMethod?
+  // Set from the Clock when the payment notification marks the Order paid.
+  paidAt         DateTime?
   // The Midtrans Snap payment page, set once when the payment is created; "pay now" reuses it.
   paymentUrl     String?
   // Set by the Admin when the Order is shipped; shippedAt (from the Clock) starts the auto-complete window.
@@ -276,6 +294,8 @@ model OrderItem {
   productName String
   sku         String
   options     String[]
+  // The Variant's image (else the Product's main image) at checkout, if it had one.
+  image       String?
   unitPrice   Int
   quantity    Int
   lineTotal   Int

@@ -66,13 +66,26 @@ describe('Customer profile and Address book', () => {
     phone: '+62 812 3456 7890',
     line1: 'Jl. Merdeka 1',
     line2: null,
+    district: 'Coblong',
     city: 'Bandung',
     region: 'Jawa Barat',
     postalCode: '40111',
+    note: 'Ring the bell',
   };
   const office = { ...home, line1: 'Jl. Asia Afrika 8', line2: 'Floor 3', postalCode: '40112' };
 
   describe('address book', () => {
+    it('keeps the district and courier note optional, so Addresses without them stay valid', async () => {
+      const { agent } = await customer();
+      const { district, note, ...old } = home;
+      void district;
+      void note;
+      const made = await agent.post('/api/addresses').send(old).expect(201);
+      expect(made.body).toMatchObject({ ...old, district: null, note: null });
+      const edited = await agent.patch(`/api/addresses/${made.body.id}`).send({ district: ' Dago ', note: '' }).expect(200);
+      expect(edited.body).toMatchObject({ district: 'Dago', note: null });
+    });
+
     it('adds, lists, edits and deletes several Addresses', async () => {
       const { agent } = await customer();
 

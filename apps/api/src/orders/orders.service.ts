@@ -11,6 +11,7 @@ import {
   type OrderStatus,
   type OrderSummary,
   orderTotal,
+  payBefore,
   PAYMENT_WINDOW_MS,
   type ShipInput,
   type ShortItem,
@@ -29,7 +30,14 @@ import type { MidtransNotification } from '../payments/notification.schema';
 import { PaymentGateway } from '../payments/payment-gateway';
 import { SettingsService } from '../settings/settings.service';
 
-const SUMMARY_FIELDS = { id: true, number: true, status: true, total: true, createdAt: true } satisfies Prisma.OrderSelect;
+const SUMMARY_FIELDS = {
+  id: true,
+  number: true,
+  status: true,
+  total: true,
+  createdAt: true,
+  items: { orderBy: { position: 'asc' }, select: { productName: true, options: true, quantity: true, image: true } },
+} satisfies Prisma.OrderSelect;
 const ORDER_FIELDS = {
   ...SUMMARY_FIELDS,
   subtotal: true,
@@ -38,23 +46,33 @@ const ORDER_FIELDS = {
   phone: true,
   line1: true,
   line2: true,
+  district: true,
   city: true,
   region: true,
   postalCode: true,
+  note: true,
   paymentUrl: true,
+  paymentMethod: true,
+  paidAt: true,
   courier: true,
   trackingNumber: true,
   shippedAt: true,
   items: {
     orderBy: { position: 'asc' },
-    select: { variantId: true, productName: true, sku: true, options: true, unitPrice: true, quantity: true, lineTotal: true },
+    select: { variantId: true, productName: true, sku: true, options: true, image: true, unitPrice: true, quantity: true, lineTotal: true },
   },
 } satisfies Prisma.OrderSelect;
 type OrderRow = Prisma.OrderGetPayload<{ select: typeof ORDER_FIELDS }>;
 
-const toSummary = ({ createdAt, ...o }: Prisma.OrderGetPayload<{ select: typeof SUMMARY_FIELDS }>): OrderSummary => ({
-  ...o,
-  createdAt: createdAt.toISOString(),
+// The summary of an Order row; a full row's items are a superset of the summary's, so it fits both.
+const toSummary = (o: Prisma.OrderGetPayload<{ select: typeof SUMMARY_FIELDS }>): OrderSummary => ({
+  id: o.id,
+  number: o.number,
+  status: o.status,
+  total: o.total,
+  createdAt: o.createdAt.toISOString(),
+  payBefore: o.status === 'pending_payment' ? payBefore(o.createdAt).toISOString() : null,
+  items: o.items.map(({ productName, options, quantity, image }) => ({ productName, options, quantity, image })),
 });
 const toOrder = ({
   id,
@@ -66,17 +84,21 @@ const toOrder = ({
   shippingFee,
   items,
   paymentUrl,
+  paymentMethod,
+  paidAt,
   courier,
   trackingNumber,
   shippedAt,
   ...address
 }: OrderRow): Order => ({
-  ...toSummary({ id, number, status, total, createdAt }),
+  ...toSummary({ id, number, status, total, createdAt, items }),
   subtotal,
   shippingFee,
   items,
   address,
   paymentUrl,
+  paymentMethod,
+  paidAt: paidAt?.toISOString() ?? null,
   shipment: courier && trackingNumber && shippedAt ? { courier, trackingNumber, shippedAt: shippedAt.toISOString() } : null,
 });
 const CUSTOMER_FIELDS = { user: { select: { name: true, email: true } } } satisfies Prisma.OrderSelect;
@@ -103,12 +125,12 @@ export class OrdersService {
 
   // Buys the Customer's whole Cart as one pending_payment Order and starts its payment. Idempotent per Customer and key:
   // a repeat, or a concurrent duplicate, returns the first Order and changes nothing, except starting a payment that failed.
-  async checkout(user: { id: string; email: string }, idempotencyKey: string, { addressId }: CheckoutInput): Promise<Order> {
+  async checkout(user: { id: string; email: string }, idempotencyKey: string, input: CheckoutInput): Promise<Order> {
     const existing = await this.findByKey(user.id, idempotencyKey);
     if (existing) return this.withPayment(existing, user.email);
     let orderId: string;
     try {
-      orderId = await this.prisma.$transaction((tx) => this.place(tx, user.id, idempotencyKey, addressId), {
+      orderId = await this.prisma.$transaction((tx) => this.place(tx, user.id, idempotencyKey, input), {
         // Concurrent checkouts queue on the same Variant rows, so give them room to wait their turn.
         maxWait: 10_000,
         timeout: 10_000,
@@ -161,6 +183,7 @@ export class OrdersService {
               { id: 'SHIPPING', name: 'Shipping fee', price: order.shippingFee, quantity: 1 },
             ],
             customer: { name: order.address.recipientName, email, phone: order.address.phone },
+            method: order.paymentMethod ?? undefined,
             startTime: new Date(order.createdAt),
             expiryMinutes: PAYMENT_WINDOW_MS / 60_000,
             finishUrl: `${webUrl()}/orders/${order.id}`,
@@ -294,7 +317,7 @@ export class OrdersService {
   }
 
   // One transaction: reprice from the catalog, reserve Stock (ADR 0002), create the Order with its copies, clear the Cart.
-  private async place(tx: Prisma.TransactionClient, userId: string, idempotencyKey: string, addressId: string): Promise<string> {
+  private async place(tx: Prisma.TransactionClient, userId: string, idempotencyKey: string, { addressId, paymentMethod }: CheckoutInput): Promise<string> {
     const address = await this.addresses.getOwned(tx, userId, addressId);
     if (!address) throw new NotFoundException('addressId: no such Address');
 
@@ -328,6 +351,7 @@ export class OrdersService {
         productName: v.product.name,
         sku: v.sku,
         options: v.optionValues.map((o) => o.value),
+        image: v.image ?? v.product.images[0] ?? null,
         unitPrice,
         quantity,
         lineTotal: unitPrice * quantity,
@@ -350,6 +374,7 @@ export class OrdersService {
         shippingFee,
         total: orderTotal(items, shippingFee),
         ...address,
+        paymentMethod,
         createdAt: now,
         items: { create: items },
       },
@@ -417,7 +442,7 @@ export class OrdersService {
   private async markPaid(orderNumber: string, amount: number): Promise<void> {
     const [order] = await this.prisma.order.updateManyAndReturn({
       where: { number: orderNumber, status: 'pending_payment', total: amount },
-      data: { status: 'paid' },
+      data: { status: 'paid', paidAt: this.clock.now() },
       select: { id: true, number: true, total: true, user: { select: { email: true } } },
     });
     if (!order) return this.refusedPayment(orderNumber, amount);
