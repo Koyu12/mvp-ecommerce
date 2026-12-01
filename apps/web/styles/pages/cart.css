@@ -1,0 +1,35 @@
+/* Cart (no HTML in the handoff; built from Cart.png and the tokens). */
+.pg-cart {
+  .cart-page { padding-top: var(--space-2xl); padding-bottom: var(--space-3xl); display: grid; gap: var(--space-xl); }
+  .cart-page h1 { font-size: var(--text-h1); }
+  .cart-grid { display: grid; gap: var(--space-xl); }
+  .cart-list { border-top: 2px solid var(--color-ink); display: grid; align-content: start; }
+  .cart-row { display: grid; grid-template-columns: 88px 1fr; gap: var(--space-md); padding: var(--space-lg) 0; border-bottom: 1px solid var(--border); }
+  .cart-row .photo { aspect-ratio: 4 / 5; background: var(--card-photo-bg); display: grid; place-items: center; color: var(--text-secondary); font-size: var(--text-caption); text-decoration: underline; overflow: hidden; }
+  .cart-row .photo img { width: 100%; height: 100%; object-fit: cover; }
+  .cart-row .info-col { display: grid; gap: var(--space-xs); align-content: start; }
+  .cart-row .name { font-size: var(--text-h3); text-decoration: none; }
+  .cart-row .price-col { display: grid; gap: 2px; justify-items: end; align-content: start; text-align: right; grid-column: 2; grid-row: 1; }
+  .cart-row .line-price { font-size: var(--text-h3); font-weight: var(--weight-medium); }
+  .cart-row .each { font-size: var(--text-small); color: var(--text-secondary); }
+  .cart-row .bad { font-size: var(--text-small); color: var(--error); margin: 0; }
+  .cart-row .info-col { grid-column: 2; }
+  .cart-row .acts { display: flex; align-items: center; gap: var(--space-lg); margin-top: var(--space-sm); }
+  .cart-row .qty { margin-top: 0; }
+  .cart-row .qty button { width: 44px; height: 44px; font-size: 20px; }
+  .cart-row .qty button[disabled] { color: var(--text-disabled); cursor: not-allowed; }
+  .cart-row .qty span { width: 40px; }
+  .cart-row .remove { background: none; border: 0; padding: 0; min-height: 44px; font: var(--text-body) var(--font-body); color: var(--text-primary); cursor: pointer; text-decoration: underline; text-underline-offset: 6px; text-decoration-thickness: 1px; }
+  .cart-row.is-gone .photo, .cart-row.is-gone .name { opacity: 0.5; }
+  .sum { background: var(--bg-surface); padding: var(--space-lg); display: grid; gap: var(--space-md); align-content: start; }
+  .sum h2 { font-size: var(--text-h3); margin: 0; }
+  .sum .lines { display: grid; gap: var(--space-sm); font-size: var(--text-body); }
+  .sum .lines div { display: flex; justify-content: space-between; }
+  .sum .lines .later { color: var(--text-secondary); }
+  .sum .lines .grand { border-top: 1px solid var(--border); padding-top: var(--space-md); font-size: var(--text-h3); }
+  .sum .btn { justify-content: center; text-decoration: none; }
+  .sum .assure { font-size: var(--text-small); color: var(--text-secondary); display: grid; gap: var(--space-xs); padding-top: var(--space-sm); }
+  .empty { padding: var(--space-2xl) 0; display: grid; gap: var(--space-md); justify-items: start; }
+  @media (min-width: 768px) { .cart-row { grid-template-columns: 133px 1fr auto; } .cart-row .info-col { grid-column: 2; } .cart-row .price-col { grid-column: 3; } }
+  @media (min-width: 1024px) { .cart-grid { grid-template-columns: 1.4fr 1fr; gap: var(--space-2xl); align-items: start; } .sum { position: sticky; top: calc(var(--header-height) + var(--space-lg)); } }
+}

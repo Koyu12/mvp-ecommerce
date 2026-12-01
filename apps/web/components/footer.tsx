@@ -36,7 +36,7 @@ export function Footer({ lines }: { lines: CategoryRef[] }) {
             <h3>Bantuan</h3>
             <ul>
               <li>
-                <a href="#">Cek pesanan</a>
+                <Link href="/cek-pesanan">Cek pesanan</Link>
               </li>
               <li>
                 <Link href="/help#ukuran">Panduan ukuran</Link>
@@ -77,7 +77,7 @@ export function Footer({ lines }: { lines: CategoryRef[] }) {
           <span>© 2026 Raku</span>
           <span>
             <AdminLink />
-            <a href="#">Privasi</a> · <a href="#">Syarat</a>
+            <Link href="/privasi">Privasi</Link> · <Link href="/syarat">Syarat</Link>
           </span>
         </div>
       </div>

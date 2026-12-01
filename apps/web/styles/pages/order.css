@@ -1,0 +1,44 @@
+/* Ported from designs/order.html. Scoped under .pg-order with CSS nesting so its generic class names stay on this page. */
+
+.pg-order {
+
+  /* page layout: Order detail */
+  .od { display: grid; gap: var(--space-lg); padding-top: var(--space-lg); padding-bottom: var(--space-3xl); max-width: 1040px; }
+  .back { font-size: var(--text-small); text-decoration: none; display: inline-flex; gap: var(--space-xs); align-items: center; min-height: 44px; }
+  .od-head h1 { font-size: var(--text-h1); margin: 0; }
+  .od-head .meta { display: flex; gap: var(--space-sm); align-items: center; flex-wrap: wrap; margin-top: var(--space-xs); font-size: var(--text-small); color: var(--text-secondary); }
+  .copy { min-width: 36px; min-height: 36px; display: inline-grid; place-items: center; background: none; border: 0; cursor: pointer; color: var(--text-primary); font-size: 16px; border-radius: var(--radius-input); }
+  .copy:hover { background: var(--bg-surface); }
+
+  .box { border: 1px solid var(--border); border-radius: var(--radius-card); padding: var(--space-lg) var(--space-md); display: grid; gap: var(--space-md); }
+  .box h2 { font-family: var(--font-body); font-size: var(--text-small); font-weight: var(--weight-medium); margin: 0; }
+  .track { display: grid; gap: var(--space-sm); }
+  .track .row-kv { display: flex; justify-content: space-between; align-items: center; gap: var(--space-md); font-size: var(--text-small); }
+  .track .row-kv b { font-weight: var(--weight-medium); font-variant-numeric: tabular-nums; display: inline-flex; align-items: center; gap: var(--space-xs); }
+  .track .btn { justify-content: center; text-decoration: none; }
+  .tl .caption + .caption { margin-top: 2px; }
+
+  .items { display: grid; gap: var(--space-md); }
+  .item .thumb { background: var(--bg-surface); }
+  .lines { display: grid; gap: var(--space-sm); font-size: var(--text-small); }
+  .lines div { display: flex; justify-content: space-between; }
+  .lines .grand { font-size: var(--text-body); font-weight: var(--weight-medium); border-top: 1px solid var(--border); padding-top: var(--space-sm); }
+  .info { font-size: var(--text-small); color: var(--text-secondary); display: grid; gap: 2px; }
+  .info b { color: var(--text-primary); font-weight: var(--weight-medium); }
+  .paid { color: var(--success); display: inline-flex; gap: var(--space-xs); align-items: center; }
+
+  .help-box { background: var(--bg-surface); border-radius: var(--radius-card); padding: var(--space-lg) var(--space-md); display: grid; gap: var(--space-sm); font-size: var(--text-small); }
+  .help-box b { font-weight: var(--weight-medium); font-size: var(--text-body); }
+  .help-box .row { gap: var(--space-sm); }
+  .help-box .btn { text-decoration: none; }
+  .toast-wrap { position: fixed; left: 0; right: 0; bottom: var(--space-xl); display: flex; justify-content: center; z-index: 40; pointer-events: none; }
+  .toast-wrap .toast[hidden] { display: none; }
+
+  .col { display: grid; gap: var(--space-lg); align-content: start; }
+  @media (min-width: 768px) { .box, .help-box { padding: var(--space-lg); } }
+  @media (min-width: 1024px) {
+    .od { grid-template-columns: 1.3fr 1fr; column-gap: var(--space-2xl); align-items: start; }
+    .od > .full { grid-column: 1 / -1; }
+  }
+
+}

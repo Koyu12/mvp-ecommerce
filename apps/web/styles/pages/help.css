@@ -1,0 +1,38 @@
+/* Ported from designs/help.html. Scoped under .pg-help with CSS nesting so its generic class names stay on this page. */
+
+.pg-help {
+
+  /* page layout: Help */
+  .help { max-width: 760px; }
+  .help section { padding-top: var(--space-2xl); }
+  .help h1 { font-size: var(--text-h1); margin: var(--space-sm) 0 0; }
+  .help h2 { font-size: var(--text-h2); margin: 0 0 var(--space-sm); }
+  .help p { margin: 0 0 var(--space-md); font-size: var(--text-body); }
+  .crumbs { font-size: var(--text-caption); color: var(--text-secondary); padding: var(--space-md) 0 0; display: flex; gap: var(--space-xs); }
+  .crumbs a { text-decoration: none; }
+  .help .lede { color: var(--text-secondary); max-width: 52ch; }
+  .help p.note { font-size: var(--text-small); }
+  .help-tabs { display: flex; gap: var(--space-lg); overflow-x: auto; overflow-y: hidden; scrollbar-width: none; border-bottom: 1px solid var(--border); margin-top: var(--space-lg); }
+  .help-tabs a { text-decoration: none; padding: var(--space-sm) 0; min-height: 44px; display: inline-flex; align-items: center; white-space: nowrap; color: var(--text-secondary); border-bottom: 2px solid transparent; margin-bottom: -1px; font-size: var(--text-small); transition: color 150ms ease, border-color 150ms ease; }
+  @media (hover: hover) and (pointer: fine) { .help-tabs a:hover { color: var(--text-primary); border-color: var(--color-ink); } }
+  .steps { list-style: none; margin: 0 0 var(--space-md); padding: 0; display: grid; gap: var(--space-sm); counter-reset: s; }
+  .steps li { counter-increment: s; display: grid; grid-template-columns: 28px 1fr; gap: var(--space-sm); font-size: var(--text-small); }
+  .steps li::before { content: counter(s); font-weight: var(--weight-medium); }
+  .tbl { width: 100%; border-collapse: collapse; font-size: var(--text-small); margin: var(--space-md) 0; }
+  .tbl th, .tbl td { text-align: left; padding: var(--space-sm) var(--space-sm) var(--space-sm) 0; border-bottom: 1px solid var(--border); }
+  .tbl th { font-weight: var(--weight-medium); border-bottom-color: var(--color-ink); }
+  .note { font-size: var(--text-small); color: var(--text-secondary); }
+  details { border-top: 1px solid var(--border); }
+  details:last-of-type { border-bottom: 1px solid var(--border); }
+  summary { font-size: var(--text-body); list-style: none; cursor: pointer; padding: var(--space-md) 0; display: flex; justify-content: space-between; align-items: center; gap: var(--space-md); font-weight: var(--weight-medium); min-height: 44px; }
+  summary::-webkit-details-marker { display: none; }
+  summary::after { content: "+"; font-weight: var(--weight-regular); font-size: 20px; flex: none; }
+  details[open] summary::after { content: "−"; }
+  details > div { padding-bottom: var(--space-md); font-size: var(--text-small); color: var(--text-secondary); max-width: 60ch; }
+  .contact { background: var(--bg-surface); padding: var(--space-xl) var(--space-lg); display: grid; gap: var(--space-md); }
+  .contact h2 { margin: 0; }
+  .contact .row { display: flex; gap: var(--space-lg); flex-wrap: wrap; align-items: center; }
+  .contact .row a:not(.btn) { font-size: var(--text-small); text-decoration: underline; text-underline-offset: 6px; text-decoration-thickness: 1px; }
+  .contact .btn { text-decoration: none; }
+
+}

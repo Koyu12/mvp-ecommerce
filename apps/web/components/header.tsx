@@ -11,10 +11,10 @@ import { useCart } from './cart-provider';
 // and turns solid once the hero scrolls away.
 export function Header({ lines }: { lines: CategoryRef[] }) {
   const pathname = usePathname();
-  const over = pathname === '/';
+  const over = pathname === '/' || pathname === '/story';
   const { count, setOpen: openCart } = useCart();
   const session = authClient.useSession();
-  const account = session.data && !session.data.user.isAnonymous ? '/account' : '/login';
+  const account = session.data && !session.data.user.isAnonymous ? '/akun' : '/masuk';
 
   const [mega, setMega] = useState(false);
   const [hover, setHover] = useState(false);
@@ -110,20 +110,20 @@ export function Header({ lines }: { lines: CategoryRef[] }) {
             </div>
           </div>
           <div className="nav-item">
-            <Link className="nav-link" href="/story">
+            <Link className="nav-link" href="/story" aria-current={pathname === "/story" ? "page" : undefined}>
               Our Story
             </Link>
           </div>
           <div className="nav-item">
-            <Link className="nav-link" href="/help">
+            <Link className="nav-link" href="/help" aria-current={pathname === "/help" ? "page" : undefined}>
               Help
             </Link>
           </div>
         </nav>
         <div className="icons">
-          <a href="#" aria-label="Cari">
+          <Link href="/cari" aria-label="Cari">
             <i className="ti ti-search" aria-hidden="true" />
-          </a>
+          </Link>
           <Link href={account} className="acct" aria-label="Akun">
             <i className="ti ti-user" aria-hidden="true" />
           </Link>
@@ -177,10 +177,10 @@ export function Header({ lines }: { lines: CategoryRef[] }) {
               <i className="ti ti-user" aria-hidden="true" />
               Masuk / daftar
             </Link>
-            <a href="#">
+            <Link href="/cek-pesanan">
               <i className="ti ti-package" aria-hidden="true" />
               Cek pesanan
-            </a>
+            </Link>
             <a href="#">
               <i className="ti ti-brand-whatsapp" aria-hidden="true" />
               Chat WhatsApp
