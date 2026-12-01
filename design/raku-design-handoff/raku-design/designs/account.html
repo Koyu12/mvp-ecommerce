@@ -1,0 +1,293 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pesanan — Raku</title>
+<link rel="icon" href="../assets/logo/logo-mark.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../assets/design-tokens.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@3.19.0/dist/tabler-icons.min.css">
+<link rel="stylesheet" href="../assets/components.css">
+<link rel="stylesheet" href="../assets/layout.css">
+<script src="../assets/nav.js" defer></script>
+<style>
+  .mega-grid { grid-template-columns: repeat(2, 1fr) 1.3fr; } /* Brand column removed (one brand). Move to layout.css when every page is updated */
+  /* page layout: My account (?tab=orders|addresses|profile) */
+  .acc { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-lg); padding-top: var(--space-xl); padding-bottom: var(--space-3xl); }
+  .acc h1 { font-size: var(--text-h1); margin: 0; }
+  .acc-nav { display: flex; gap: var(--space-lg); overflow-x: auto; border-bottom: 1px solid var(--border); scrollbar-width: none; }
+  .acc-nav a { text-decoration: none; padding: var(--space-sm) 0; min-height: 44px; display: inline-flex; align-items: center; gap: var(--space-xs); color: var(--text-secondary); white-space: nowrap; border-bottom: 2px solid transparent; margin-bottom: -1px; }
+  .acc-nav a:hover { color: var(--text-primary); }
+  .acc-nav a[aria-current] { color: var(--text-primary); border-color: var(--color-ink); font-weight: var(--weight-medium); }
+  .acc-nav .logout { color: var(--text-secondary); }
+  .tab[hidden], .empty[hidden], .help[hidden], .alert[hidden] { display: none; }
+  .tab h2 { font-family: var(--font-body); font-size: var(--text-h3); font-weight: var(--weight-medium); margin: 0 0 var(--space-md); }
+
+  .status-filter { display: flex; gap: var(--space-lg); overflow-x: auto; padding-bottom: var(--space-md); scrollbar-width: none; }
+  .status-filter .fchip { white-space: nowrap; }
+
+  .orders { display: grid; gap: var(--space-md); }
+  .order { border: 1px solid var(--border); border-radius: var(--radius-card); padding: var(--space-md); display: grid; gap: var(--space-md); }
+  .order-top { display: flex; justify-content: space-between; align-items: flex-start; gap: var(--space-md); }
+  .order-top b { font-weight: var(--weight-medium); }
+  .status { font-size: var(--text-caption); font-weight: var(--weight-medium); display: inline-flex; gap: var(--space-xs); align-items: center; white-space: nowrap; }
+  .status.done { color: var(--success); }
+  .status.muted-s { color: var(--text-secondary); }
+  .order-items { display: flex; gap: var(--space-sm); align-items: center; }
+  .order-items .thumb { width: 56px; aspect-ratio: 4 / 5; background: var(--bg-surface); border-radius: 0; flex: none; }
+  .order-items .names { font-size: var(--text-small); min-width: 0; }
+  .order-items .names span { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .order-bottom { display: flex; justify-content: space-between; align-items: center; gap: var(--space-md); border-top: 1px solid var(--border); padding-top: var(--space-md); flex-wrap: wrap; }
+  .order-bottom .ord-total { font-size: var(--text-small); }
+  .order-bottom .ord-total b { font-weight: var(--weight-medium); font-size: var(--text-body); }
+  .order-bottom .acts { display: flex; gap: var(--space-sm); }
+  .order-bottom .btn { text-decoration: none; }
+  .empty { text-align: center; padding: var(--space-2xl) 0; display: grid; gap: var(--space-sm); justify-items: center; }
+  .empty .btn { text-decoration: none; }
+
+  .addrs { display: grid; gap: var(--space-md); }
+  .addr { border: 1px solid var(--border); border-radius: var(--radius-card); padding: var(--space-md); display: grid; gap: var(--space-xs); font-size: var(--text-small); }
+  .addr.is-main { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
+  .addr-head { display: flex; gap: var(--space-sm); align-items: center; }
+  .addr-head b { font-weight: var(--weight-medium); font-size: var(--text-body); }
+  .tag { font-size: var(--text-caption); color: var(--accent); font-weight: var(--weight-medium); }
+  .addr p { margin: 0; color: var(--text-secondary); }
+  .addr-acts { display: flex; gap: var(--space-md); margin-top: var(--space-sm); }
+  .addr-acts button { background: none; border: 0; padding: 0; min-height: 32px; font: inherit; color: var(--text-primary); text-decoration: underline; cursor: pointer; }
+  .add-addr { border: 1px dashed var(--color-stone); border-radius: var(--radius-card); min-height: 120px; display: grid; place-items: center; background: none; font: inherit; color: var(--text-primary); cursor: pointer; }
+  .add-addr:hover { background: var(--bg-surface); }
+
+  .profile { display: grid; gap: var(--space-xl); max-width: 480px; }
+  .profile form { display: grid; gap: var(--space-md); }
+  .field { max-width: none; }
+  .verified { font-size: var(--text-caption); color: var(--success); display: inline-flex; gap: var(--space-xs); align-items: center; }
+  .section-line { border-top: 1px solid var(--border); padding-top: var(--space-xl); }
+  .profile .btn { justify-self: start; }
+
+  .toast-wrap { position: fixed; left: 0; right: 0; bottom: var(--space-xl); display: flex; justify-content: center; z-index: 40; pointer-events: none; }
+  .toast-wrap .toast[hidden] { display: none; }
+
+  @media (min-width: 768px) {
+    .addrs { grid-template-columns: 1fr 1fr; }
+  }
+  @media (min-width: 1024px) {
+    .acc { grid-template-columns: 220px minmax(0, 1fr); column-gap: var(--space-3xl); padding-top: var(--space-2xl); }
+    .acc > header { grid-column: 1 / -1; }
+    .acc-nav { flex-direction: column; gap: 0; border: 0; align-self: start; position: sticky; top: calc(var(--header-height) + var(--space-lg)); }
+    .acc-nav a { border-bottom: 0; border-left: 2px solid transparent; padding-left: var(--space-md); margin: 0; }
+    .acc-nav a[aria-current] { border-left-color: var(--color-ink); }
+    .acc-nav .logout { margin-top: var(--space-lg); }
+  }
+</style>
+</head>
+<body>
+
+<header class="header site-header">
+  <button class="menu" aria-label="Menu"><i class="ti ti-menu-2" aria-hidden="true"></i></button>
+  <a href="home.html" aria-label="Raku, beranda"><img src="../assets/logo/logo-wordmark.svg" alt="" height="26"></a>
+  <nav aria-label="Utama">
+    <div class="nav-item has-mega">
+      <button class="nav-link" aria-expanded="false" aria-controls="mega-shop">Shop <i class="ti ti-chevron-down" aria-hidden="true"></i></button>
+      <div class="mega" id="mega-shop" hidden>
+        <div class="wrap mega-grid">
+          <div><h3>Lini</h3><ul><li><a href="catalog.html?line=calm">Calm</a></li><li><a href="catalog.html?line=flow">Flow</a></li><li><a href="catalog.html?line=pulse">Pulse</a></li></ul></div>
+          <div><h3>Kategori</h3><ul><li><a href="#">Sneakers</a></li><li><a href="#">Running</a></li><li><a href="#">Loafer & derby</a></li><li><a href="#">Boots</a></li><li><a href="#">Sandal</a></li></ul></div>
+          <a class="mega-feature" href="catalog.html?line=all"><b>Semua sepatu</b><span class="muted">Lihat seluruh koleksi <i class="ti ti-arrow-right" aria-hidden="true"></i></span></a>
+        </div>
+      </div>
+    </div>
+    <div class="nav-item"><a class="nav-link" href="story.html">Our Story</a></div>
+    <div class="nav-item"><a class="nav-link" href="help.html">Help</a></div>
+  </nav>
+  <div class="icons">
+    <a href="#" aria-label="Cari"><i class="ti ti-search" aria-hidden="true"></i></a>
+    <a href="auth.html" class="acct" aria-label="Akun"><i class="ti ti-user" aria-hidden="true"></i></a>
+    <a href="#" aria-label="Keranjang, 0 barang"><i class="ti ti-shopping-bag" aria-hidden="true"></i></a>
+  </div>
+</header>
+
+<div class="mnav" id="mnav" hidden>
+  <div class="mnav-panel" role="dialog" aria-modal="true" aria-label="Menu">
+    <div class="mnav-head"><img src="../assets/logo/logo-wordmark.svg" alt="Raku" height="24"><button id="mnav-close" aria-label="Tutup menu"><i class="ti ti-x" aria-hidden="true"></i></button></div>
+    <details open><summary>Shop</summary><ul>
+      <li><a href="catalog.html?line=calm">Calm</a></li><li><a href="catalog.html?line=flow">Flow</a></li><li><a href="catalog.html?line=pulse">Pulse</a></li><li><a class="big" href="catalog.html?line=all">Semua sepatu</a></li>
+    </ul></details>
+    <a class="big" href="story.html">Our Story</a>
+    <a class="big" href="help.html">Help</a>
+    <hr>
+    <div class="sub"><a href="auth.html"><i class="ti ti-user" aria-hidden="true"></i>Masuk / daftar</a><a href="#"><i class="ti ti-package" aria-hidden="true"></i>Cek pesanan</a><a href="#"><i class="ti ti-brand-whatsapp" aria-hidden="true"></i>Chat WhatsApp</a></div>
+  </div>
+</div>
+
+<main class="wrap acc">
+  <header>
+    <h1>Halo, Budi.</h1>
+    <p class="muted" style="margin: var(--space-xs) 0 0;">budi@mail.co</p>
+  </header>
+
+  <nav class="acc-nav" aria-label="Akun">
+    <a href="?tab=orders" data-tab="orders"><i class="ti ti-package" aria-hidden="true"></i>Pesanan</a>
+    <a href="?tab=addresses" data-tab="addresses"><i class="ti ti-map-pin" aria-hidden="true"></i>Alamat</a>
+    <a href="?tab=profile" data-tab="profile"><i class="ti ti-user" aria-hidden="true"></i>Profil</a>
+    <a href="home.html" class="logout"><i class="ti ti-logout" aria-hidden="true"></i>Keluar</a>
+  </nav>
+
+  <div>
+    <!-- ORDERS -->
+    <section class="tab" id="orders" aria-label="Pesanan" style="padding: 0;">
+      <div class="status-filter" role="group" aria-label="Filter status">
+        <button class="fchip" data-s="all" aria-pressed="true">Semua</button>
+        <button class="fchip" data-s="unpaid" aria-pressed="false">Belum bayar</button>
+        <button class="fchip" data-s="packed" aria-pressed="false">Dikemas</button>
+        <button class="fchip" data-s="shipped" aria-pressed="false">Dikirim</button>
+        <button class="fchip" data-s="done" aria-pressed="false">Selesai</button>
+        <button class="fchip" data-s="cancelled" aria-pressed="false">Dibatalkan</button>
+      </div>
+      <div class="orders" id="order-list"></div>
+      <div class="empty" id="order-empty" hidden>
+        <p style="margin: 0;"><b style="font-weight: var(--weight-medium);">Belum ada pesanan di sini.</b></p>
+        <p class="muted" style="margin: 0;">Sepatu yang kamu beli akan muncul di halaman ini.</p>
+        <a class="btn btn-secondary" href="catalog.html?line=all">Lihat koleksi</a>
+      </div>
+    </section>
+
+    <!-- ADDRESSES -->
+    <section class="tab" id="addresses" aria-label="Alamat" style="padding: 0;" hidden>
+      <h2>Alamat tersimpan</h2>
+      <div class="addrs" id="addr-list"></div>
+    </section>
+
+    <!-- PROFILE -->
+    <section class="tab" id="profile" aria-label="Profil" style="padding: 0;" hidden>
+      <div class="profile">
+        <form id="f-profile" novalidate>
+          <h2>Data diri</h2>
+          <div class="field"><label for="p-name">Nama</label><input class="input" id="p-name" autocomplete="name" value="Budi Santoso" aria-describedby="p-name-e"><span class="help error" id="p-name-e" hidden></span></div>
+          <div class="field"><label for="p-email">Email</label><input class="input" id="p-email" type="email" value="budi@mail.co" disabled><span class="verified"><i class="ti ti-circle-check" aria-hidden="true"></i>Terverifikasi. Hubungi kami untuk ganti email.</span></div>
+          <div class="field"><label for="p-phone">Nomor HP</label><input class="input" id="p-phone" type="tel" inputmode="tel" autocomplete="tel" value="0812 3456 7890" aria-describedby="p-phone-e"><span class="help error" id="p-phone-e" hidden></span></div>
+          <button class="btn btn-primary" type="submit">Simpan</button>
+        </form>
+        <form id="f-pw" class="section-line" novalidate>
+          <h2>Ganti password</h2>
+          <div class="field"><label for="p-old">Password sekarang</label><input class="input" id="p-old" type="password" autocomplete="current-password" aria-describedby="p-old-e"><span class="help error" id="p-old-e" hidden></span></div>
+          <div class="field"><label for="p-new">Password baru</label><input class="input" id="p-new" type="password" autocomplete="new-password" aria-describedby="p-new-h p-new-e"><span class="help" id="p-new-h">Minimal 8 karakter, ada huruf dan angka.</span><span class="help error" id="p-new-e" hidden></span></div>
+          <button class="btn btn-secondary" type="submit">Ganti password</button>
+        </form>
+      </div>
+    </section>
+  </div>
+</main>
+<div class="toast-wrap"><span class="toast" id="toast" role="status" hidden><i class="ti ti-check" aria-hidden="true"></i><span id="toast-msg">Tersimpan.</span></span></div>
+
+<footer>
+  <div class="wrap">
+    <div class="foot">
+      <div class="stack" style="gap: var(--space-md); align-content: start;">
+        <img src="../assets/logo/logo-wordmark.svg" alt="Raku" height="32" style="justify-self: start;">
+        <p class="muted" style="margin: 0; max-width: 32ch;">Pilih pas. Jalan santai.</p>
+        <div class="pay" aria-label="Metode pembayaran"><span>QRIS</span><span>GoPay</span><span>OVO</span><span>DANA</span><span>ShopeePay</span><span>Virtual Account</span><span>Kartu</span></div>
+      </div>
+      <div><h3>Belanja</h3><ul><li><a href="catalog.html?line=calm">Calm</a></li><li><a href="catalog.html?line=flow">Flow</a></li><li><a href="catalog.html?line=pulse">Pulse</a></li></ul></div>
+      <div><h3>Bantuan</h3><ul><li><a href="#">Cek pesanan</a></li><li><a href="help.html#ukuran">Panduan ukuran</a></li><li><a href="help.html#pengiriman">Pengiriman</a></li><li><a href="help.html#tukar">Tukar ukuran</a></li><li><a href="help.html#faq">FAQ</a></li></ul></div>
+      <div><h3>Hubungi</h3><ul><li><a href="#"><i class="ti ti-brand-whatsapp" aria-hidden="true"></i> WhatsApp</a></li><li><a href="#"><i class="ti ti-brand-instagram" aria-hidden="true"></i> Instagram</a></li><li><a href="#"><i class="ti ti-mail" aria-hidden="true"></i> Email</a></li></ul></div>
+    </div>
+    <div class="legal caption"><span>© 2026 Raku</span><span><a href="#">Privasi</a> · <a href="#">Syarat</a></span></div>
+  </div>
+</footer>
+<script>
+  // demo data; real orders and addresses come from the backend
+  const ORDERS = [
+    // placeholder: pesanan dan harga contoh
+    { id: 'RK-261127-0042', date: '27 Nov 2026', status: 'shipped', items: ['Raku Calm 01 · EU 43'], total: 407000 },
+    { id: 'RK-261126-0031', date: '26 Nov 2026', status: 'unpaid', items: ['Raku Flow 02 · EU 42'], total: 462000, due: '27 Nov, 21:30' },
+    { id: 'RK-261120-0017', date: '20 Nov 2026', status: 'packed', items: ['Raku Calm 02 · EU 42', 'Raku Calm 04 · EU 42'], total: 781000 },
+    { id: 'RK-261102-0008', date: '2 Nov 2026', status: 'done', items: ['Raku Pulse 01 · EU 43'], total: 477000 },
+    { id: 'RK-261015-0003', date: '15 Okt 2026', status: 'cancelled', items: ['Raku Pulse 05 · EU 43'], total: 532000 },
+  ];
+  const STATUS = {
+    unpaid: { label: 'Belum bayar', icon: 'clock', cls: '' },
+    packed: { label: 'Dikemas', icon: 'package', cls: '' },
+    shipped: { label: 'Dikirim', icon: 'truck', cls: '' },
+    done: { label: 'Selesai', icon: 'circle-check', cls: 'done' },
+    cancelled: { label: 'Dibatalkan', icon: 'circle-x', cls: 'muted-s' },
+  };
+  const ACTIONS = {
+    unpaid: o => `<a class="btn btn-primary btn-sm" href="payment.html?status=pending&method=va">Bayar sekarang</a>`,
+    packed: o => `<a class="btn btn-secondary btn-sm" href="order.html">Lihat detail</a>`,
+    shipped: o => `<a class="btn btn-primary btn-sm" href="order.html">Lacak</a>`,
+    done: o => `<a class="btn btn-secondary btn-sm" href="order.html">Lihat detail</a><a class="btn btn-secondary btn-sm" href="product.html">Beli lagi</a>`,
+    cancelled: o => `<a class="btn btn-secondary btn-sm" href="product.html">Beli lagi</a>`,
+  };
+  let addrs = [
+    { id: 1, label: 'Rumah', name: 'Budi Santoso', phone: '0812 3456 7890', text: 'Jl. Kemang Raya No. 10, RT 02/RW 03, Mampang Prapatan, Jakarta Selatan, DKI Jakarta 12730', main: true },
+    { id: 2, label: 'Kantor', name: 'Budi Santoso', phone: '0812 3456 7890', text: 'Jl. Jend. Sudirman Kav. 52-53, Lt. 12, Kebayoran Baru, Jakarta Selatan, DKI Jakarta 12190', main: false },
+  ];
+
+  const $ = id => document.getElementById(id);
+  const rp = n => 'Rp ' + new Intl.NumberFormat('id-ID').format(n);
+  const toast = msg => { $('toast-msg').textContent = msg; $('toast').hidden = false; clearTimeout(toast.h); toast.h = setTimeout(() => ($('toast').hidden = true), 2500); };
+
+  const tab = ['orders', 'addresses', 'profile'].includes(new URLSearchParams(location.search).get('tab')) ? new URLSearchParams(location.search).get('tab') : 'orders';
+  ['orders', 'addresses', 'profile'].forEach(t => ($(t).hidden = t !== tab));
+  document.querySelectorAll('.acc-nav [data-tab]').forEach(a => a.toggleAttribute('aria-current', a.dataset.tab === tab));
+  document.title = { orders: 'Pesanan', addresses: 'Alamat', profile: 'Profil' }[tab] + ' — Raku';
+
+  function renderOrders(filter) {
+    const list = ORDERS.filter(o => filter === 'all' || o.status === filter);
+    $('order-list').innerHTML = list.map(o => {
+      const s = STATUS[o.status];
+      return `<article class="order">
+        <div class="order-top"><div><b>${o.id}</b><div class="caption">${o.date}</div></div><span class="status ${s.cls}"><i class="ti ti-${s.icon}" aria-hidden="true"></i>${s.label}</span></div>
+        <div class="order-items">${o.items.map(() => '<div class="thumb"></div>').join('')}<div class="names">${o.items.map(i => `<span>${i}</span>`).join('')}</div></div>
+        ${o.due ? `<p class="caption" style="margin: 0;">Bayar sebelum ${o.due}</p>` : ''}
+        <div class="order-bottom"><span class="ord-total">Total <b>${rp(o.total)}</b></span><div class="acts">${ACTIONS[o.status](o)}</div></div>
+      </article>`;
+    }).join('');
+    $('order-empty').hidden = list.length > 0;
+  }
+  document.querySelectorAll('.status-filter .fchip').forEach(b => b.addEventListener('click', () => {
+    document.querySelectorAll('.status-filter .fchip').forEach(x => x.setAttribute('aria-pressed', String(x === b)));
+    renderOrders(b.dataset.s);
+  }));
+  renderOrders('all');
+
+  function renderAddrs() {
+    addrs.sort((a, b) => b.main - a.main);
+    $('addr-list').innerHTML = addrs.map(a => `<article class="addr${a.main ? ' is-main' : ''}">
+      <div class="addr-head"><b>${a.label}</b>${a.main ? '<span class="tag">Utama</span>' : ''}</div>
+      <span>${a.name} · ${a.phone}</span>
+      <p>${a.text}</p>
+      <div class="addr-acts"><button data-act="edit" data-id="${a.id}">Ubah</button>${a.main ? '' : `<button data-act="main" data-id="${a.id}">Jadikan utama</button><button data-act="del" data-id="${a.id}">Hapus</button>`}</div>
+    </article>`).join('') + '<button class="add-addr" data-act="add"><span><i class="ti ti-plus" aria-hidden="true"></i> Tambah alamat</span></button>';
+  }
+  $('addr-list').addEventListener('click', e => {
+    const b = e.target.closest('button'); if (!b) return;
+    const id = Number(b.dataset.id);
+    if (b.dataset.act === 'main') { addrs.forEach(a => (a.main = a.id === id)); renderAddrs(); toast('Alamat utama diganti.'); }
+    else if (b.dataset.act === 'del') { if (confirm('Hapus alamat ini?')) { addrs = addrs.filter(a => a.id !== id); renderAddrs(); toast('Alamat dihapus.'); } }
+    else toast('Demo: form alamat sama dengan di checkout.');
+  });
+  renderAddrs();
+
+  const isPhone = v => /^08\d{8,11}$/.test(v.replace(/[\s-]/g, '').replace(/^\+?62/, '0'));
+  function setErr(id, msg) {
+    const e = $(id + '-e'); e.hidden = !msg; e.innerHTML = msg ? '<i class="ti ti-alert-circle" aria-hidden="true"></i> ' + msg : '';
+    $(id).classList.toggle('is-error', !!msg); $(id).setAttribute('aria-invalid', String(!!msg)); return !msg;
+  }
+  document.querySelectorAll('.profile .input').forEach(el => el.addEventListener('input', () => { if ($(el.id + '-e')) setErr(el.id, ''); }));
+  $('f-profile').addEventListener('submit', e => {
+    e.preventDefault();
+    const ok = [setErr('p-name', $('p-name').value.trim() ? '' : 'Isi nama kamu.'), setErr('p-phone', isPhone($('p-phone').value) ? '' : 'Nomor HP diawali 08, 10–13 angka.')].every(Boolean);
+    if (!ok) return e.target.querySelector('[aria-invalid="true"]').focus();
+    toast('Profil tersimpan.');
+  });
+  $('f-pw').addEventListener('submit', e => {
+    e.preventDefault();
+    const n = $('p-new').value;
+    const ok = [setErr('p-old', $('p-old').value ? '' : 'Isi password sekarang.'), setErr('p-new', n.length >= 8 && /[a-z]/i.test(n) && /\d/.test(n) ? '' : 'Minimal 8 karakter, ada huruf dan angka.')].every(Boolean);
+    if (!ok) return e.target.querySelector('[aria-invalid="true"]').focus();
+    e.target.reset(); toast('Password diganti.');
+  });
+</script>
+</body>
+</html>

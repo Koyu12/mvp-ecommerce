@@ -1,0 +1,366 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Calm — Raku</title>
+<link rel="icon" href="../assets/logo/logo-mark.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../assets/design-tokens.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@3.19.0/dist/tabler-icons.min.css">
+<link rel="stylesheet" href="../assets/components.css">
+<link rel="stylesheet" href="../assets/layout.css">
+<script src="../assets/nav.js" defer></script>
+<style>
+  /* page layout: Catalog (?line=calm|flow|pulse|all) */
+  .mega-grid { grid-template-columns: repeat(2, 1fr) 1.3fr; } /* Brand column removed (one brand). Move to layout.css when every page is updated */
+  .crumbs { font-size: var(--text-caption); color: var(--text-secondary); padding: var(--space-md) 0; display: flex; gap: var(--space-xs); }
+  .crumbs a { text-decoration: none; }
+  .cat-head h1 { font-size: var(--text-h1); }
+  .cat-head > p { margin: var(--space-sm) 0 var(--space-lg); max-width: 52ch; }
+  .line-tabs { display: flex; gap: var(--space-lg); overflow-x: auto; border-bottom: 1px solid var(--border); scrollbar-width: none; }
+  .line-tabs a { text-decoration: none; padding: var(--space-sm) 0; min-height: 44px; display: inline-flex; align-items: center; color: var(--text-secondary); white-space: nowrap; border-bottom: 2px solid transparent; margin-bottom: -1px; }
+  .line-tabs a:hover { color: var(--text-primary); }
+  .line-tabs a[aria-current] { color: var(--text-primary); border-color: var(--color-ink); font-weight: var(--weight-medium); }
+
+  .toolbar { display: flex; align-items: center; gap: var(--space-md); padding: var(--space-md) 0; }
+  .toolbar .caption { margin-right: auto; }
+  .sort .input { height: var(--filter-chip-height); border-radius: var(--radius-pill); width: auto; font-size: var(--text-small); padding: 0 var(--space-xl) 0 var(--space-md); appearance: none; background-image: linear-gradient(45deg, transparent 50%, var(--color-ink) 50%), linear-gradient(135deg, var(--color-ink) 50%, transparent 50%); background-position: calc(100% - 18px) 50%, calc(100% - 13px) 50%; background-size: 5px 5px; background-repeat: no-repeat; }
+  .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+  .active { display: flex; flex-wrap: wrap; gap: var(--space-sm); align-items: center; }
+  .active:not(:empty) { padding-bottom: var(--space-md); }
+
+  .cat { display: grid; gap: var(--space-xl); }
+  .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .empty { text-align: center; padding: var(--space-3xl) 0; display: grid; gap: var(--space-sm); justify-items: center; }
+  .empty[hidden], .more[hidden], #more[hidden] { display: none; }
+  .empty h2 { margin: 0; }
+  .more { display: grid; justify-items: center; gap: var(--space-sm); padding-top: var(--space-2xl); }
+
+  /* filters: bottom sheet on mobile, sidebar on desktop */
+  .filters { position: fixed; inset: 0; z-index: 50; background: var(--scrim); display: none; align-items: flex-end; }
+  .filters.is-open { display: flex; }
+  .filters-panel { background: var(--color-white); width: 100%; max-height: 88vh; overflow-y: auto; border-radius: var(--radius-card) var(--radius-card) 0 0; padding: 0 var(--space-md); animation: up var(--duration-base) var(--ease-out); }
+  @keyframes up { from { transform: translateY(24px); opacity: 0; } }
+  .filters-head { position: sticky; top: 0; z-index: 1; background: var(--color-white); display: flex; justify-content: space-between; align-items: center; height: 56px; border-bottom: 1px solid var(--border); }
+  .filters-head b { font-weight: var(--weight-medium); }
+  .filters fieldset { border: 0; border-bottom: 1px solid var(--border); margin: 0; padding: var(--space-md) 0; }
+  .filters legend { font-size: var(--text-small); font-weight: var(--weight-medium); padding: 0; margin-bottom: var(--space-sm); float: left; width: 100%; }
+  .checks { clear: both; display: grid; gap: var(--space-xs); }
+  .check { display: flex; gap: var(--space-sm); align-items: center; min-height: 36px; font-size: var(--text-small); cursor: pointer; }
+  .check input { width: 18px; height: 18px; accent-color: var(--accent); margin: 0; }
+  .size-checks { clear: both; display: grid; grid-template-columns: repeat(auto-fill, minmax(52px, 1fr)); gap: var(--space-sm); }
+  .size-check { position: relative; }
+  .size-check input { position: absolute; opacity: 0; inset: 0; margin: 0; }
+  .size-check span { display: grid; place-items: center; height: 40px; border: 1px solid var(--size-chip-border); border-radius: var(--size-chip-radius); font-size: var(--text-small); cursor: pointer; }
+  .size-check span:hover { border-color: var(--size-chip-border-hover); }
+  .size-check input:checked + span { background: var(--size-chip-selected-bg); border-color: var(--size-chip-selected-bg); color: var(--size-chip-selected-fg); }
+  .size-check input:focus-visible + span { box-shadow: var(--focus-ring); }
+  .filters-foot { position: sticky; bottom: 0; background: var(--color-white); display: grid; grid-template-columns: 1fr 2fr; gap: var(--space-sm); padding: var(--space-md) 0 calc(var(--space-md) + env(safe-area-inset-bottom)); }
+  .filters-foot .btn { justify-content: center; }
+
+  @media (min-width: 768px) {
+    .grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  }
+  @media (min-width: 1024px) {
+    .filter-open { display: none; }
+    .cat { grid-template-columns: 280px 1fr; gap: var(--space-2xl); align-items: start; }
+    /* sticky and never scrolls inside: JS sets --filters-top so a list taller than the screen scrolls with the page until its bottom reaches the screen bottom, then stays */
+    .filters, .filters.is-open { position: sticky; inset: auto; top: var(--filters-top, calc(var(--header-height) + var(--space-md))); z-index: auto; background: none; display: block; }
+    .filters-panel { padding: 0; border-radius: 0; max-height: none; overflow: visible; animation: none; }
+    .filters-head, .filters-foot { display: none; }
+    .filters fieldset:first-of-type { padding-top: 0; }
+    /* compact so the whole list fits on one screen and can stay put (categories in two columns) */
+    .filters fieldset { padding: var(--space-sm) 0; }
+    .filters legend { margin-bottom: 4px; }
+    #f-type { grid-template-columns: 1fr 1fr; column-gap: var(--space-sm); gap: 0 var(--space-sm); }
+    .check { min-height: 28px; }
+    .size-checks { grid-template-columns: repeat(3, 1fr); gap: 6px; }
+    .size-check span { height: 32px; }
+  }
+  @media (min-width: 1280px) { .grid { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+  @media (prefers-reduced-motion: reduce) { .filters-panel { animation: none; } }
+
+  /* match Home: underline-first; rounded pills stay only on the main action ("Lihat N sepatu") */
+  .toolbar .filter-open { height: 44px; padding: 0; border: 0; border-radius: 0; background: none; font-weight: var(--weight-medium); text-decoration: underline; text-underline-offset: 6px; text-decoration-thickness: 1px; }
+  .sort .input { height: 44px; border: 0; border-bottom: 1px solid var(--color-ink); border-radius: 0; background-color: transparent; padding-left: 0; padding-right: 22px; background-position: calc(100% - 10px) 50%, calc(100% - 5px) 50%; font-weight: var(--weight-medium); }
+  #active { column-gap: var(--space-lg); }
+  .active-label { height: 44px; display: inline-flex; align-items: center; font-size: var(--text-small); color: var(--text-secondary); }
+  @media (hover: hover) and (pointer: fine) { #active .fchip:hover { text-decoration: line-through; } } /* hover = this will be removed */
+  #active .fchip { height: 44px; padding: 0; border: 0; border-radius: 0; background: none; color: var(--accent); text-decoration: underline; text-underline-offset: 6px; text-decoration-thickness: 1px; }
+</style>
+</head>
+<body>
+
+<header class="header site-header">
+  <button class="menu" aria-label="Menu"><i class="ti ti-menu-2" aria-hidden="true"></i></button>
+  <a href="home.html" aria-label="Raku, beranda"><img src="../assets/logo/logo-wordmark.svg" alt="" height="26"></a>
+  <nav aria-label="Utama">
+    <div class="nav-item has-mega">
+      <button class="nav-link" aria-expanded="false" aria-controls="mega-shop">Shop <i class="ti ti-chevron-down" aria-hidden="true"></i></button>
+      <div class="mega" id="mega-shop" hidden>
+        <div class="wrap mega-grid">
+          <div><h3>Lini</h3><ul><li><a href="catalog.html?line=calm">Calm</a></li><li><a href="catalog.html?line=flow">Flow</a></li><li><a href="catalog.html?line=pulse">Pulse</a></li></ul></div>
+          <div><h3>Kategori</h3><ul><li><a href="#">Sneakers</a></li><li><a href="#">Running</a></li><li><a href="#">Loafer & derby</a></li><li><a href="#">Boots</a></li><li><a href="#">Sandal</a></li></ul></div>
+          <a class="mega-feature" href="catalog.html?line=all"><b>Semua sepatu</b><span class="muted">Lihat seluruh koleksi <i class="ti ti-arrow-right" aria-hidden="true"></i></span></a>
+        </div>
+      </div>
+    </div>
+    <div class="nav-item"><a class="nav-link" href="story.html">Our Story</a></div>
+    <div class="nav-item"><a class="nav-link" href="help.html">Help</a></div>
+  </nav>
+  <div class="icons">
+    <a href="#" aria-label="Cari"><i class="ti ti-search" aria-hidden="true"></i></a>
+    <a href="auth.html" class="acct" aria-label="Akun"><i class="ti ti-user" aria-hidden="true"></i></a>
+    <a href="#" aria-label="Keranjang, 0 barang"><i class="ti ti-shopping-bag" aria-hidden="true"></i></a>
+  </div>
+</header>
+
+<div class="mnav" id="mnav" hidden>
+  <div class="mnav-panel" role="dialog" aria-modal="true" aria-label="Menu">
+    <div class="mnav-head"><img src="../assets/logo/logo-wordmark.svg" alt="Raku" height="24"><button id="mnav-close" aria-label="Tutup menu"><i class="ti ti-x" aria-hidden="true"></i></button></div>
+    <details open><summary>Shop</summary><ul>
+      <li><a href="catalog.html?line=calm">Calm</a></li><li><a href="catalog.html?line=flow">Flow</a></li><li><a href="catalog.html?line=pulse">Pulse</a></li><li><a class="big" href="catalog.html?line=all">Semua sepatu</a></li>
+    </ul></details>
+    <a class="big" href="story.html">Our Story</a>
+    <a class="big" href="help.html">Help</a>
+    <hr>
+    <div class="sub"><a href="auth.html"><i class="ti ti-user" aria-hidden="true"></i>Masuk / daftar</a><a href="#"><i class="ti ti-package" aria-hidden="true"></i>Cek pesanan</a><a href="#"><i class="ti ti-brand-whatsapp" aria-hidden="true"></i>Chat WhatsApp</a></div>
+  </div>
+</div>
+
+<main class="wrap">
+  <div class="cat-head">
+    <nav class="crumbs" aria-label="Breadcrumb"><a href="home.html">Beranda</a><span aria-hidden="true">/</span><span aria-current="page" id="crumb">Calm</span></nav>
+    <h1 id="line-title">Calm</h1>
+    <p class="muted" id="line-desc"></p>
+    <nav class="line-tabs" aria-label="Lini">
+      <a href="?line=calm" data-line="calm">Calm</a>
+      <a href="?line=flow" data-line="flow">Flow</a>
+      <a href="?line=pulse" data-line="pulse">Pulse</a>
+      <a href="?line=all" data-line="all">Semua</a>
+    </nav>
+  </div>
+
+  <div class="toolbar">
+    <button class="fchip filter-open" id="filter-open" aria-controls="filters" aria-expanded="false"><i class="ti ti-adjustments-horizontal" aria-hidden="true"></i>Filter <span id="filter-count"></span></button>
+    <span class="caption" id="result-count" aria-live="polite"></span>
+    <label class="sort"><span class="sr">Urutkan</span>
+      <select class="input" id="sort">
+        <option value="new">Terbaru</option>
+        <option value="low">Harga terendah</option>
+        <option value="high">Harga tertinggi</option>
+      </select>
+    </label>
+  </div>
+  <div class="active" id="active" aria-label="Filter aktif"></div>
+
+  <div class="cat">
+    <aside class="filters" id="filters" aria-label="Filter">
+      <div class="filters-panel">
+        <div class="filters-head"><b>Filter</b><button class="btn btn-text" id="filter-close" aria-label="Tutup filter"><i class="ti ti-x" style="font-size: 20px;" aria-hidden="true"></i></button></div>
+        <fieldset><legend>Ukuran (EU)</legend><div id="f-size" class="size-checks"></div></fieldset>
+        <fieldset><legend>Kategori</legend><div id="f-type" class="checks"></div></fieldset>
+        <fieldset><legend>Harga</legend><div id="f-price" class="checks"></div></fieldset>
+        <div class="filters-foot">
+          <button class="btn btn-secondary" id="clear-all">Hapus</button>
+          <button class="btn btn-primary" id="filter-apply">Lihat <span id="apply-count"></span> sepatu</button>
+        </div>
+      </div>
+    </aside>
+
+    <div>
+      <div class="cards grid" id="grid"></div>
+      <div class="empty" id="empty" hidden>
+        <h2>Belum ada yang cocok.</h2>
+        <p class="muted">Coba kurangi filter, atau lihat lini lain.</p>
+        <button class="btn btn-secondary" id="empty-clear">Hapus filter</button>
+      </div>
+      <div class="more" id="more-wrap">
+        <p class="caption" id="shown"></p>
+        <button class="btn btn-secondary" id="more">Muat lebih banyak</button>
+      </div>
+    </div>
+  </div>
+</main>
+
+<footer>
+  <div class="wrap">
+    <div class="foot">
+      <div class="stack" style="gap: var(--space-md); align-content: start;">
+        <img src="../assets/logo/logo-wordmark.svg" alt="Raku" height="32" style="justify-self: start;">
+        <p class="muted" style="margin: 0; max-width: 32ch;">Pilih pas. Jalan santai.</p>
+        <div class="pay" aria-label="Metode pembayaran"><span>QRIS</span><span>GoPay</span><span>OVO</span><span>DANA</span><span>ShopeePay</span><span>Virtual Account</span><span>Kartu</span></div>
+      </div>
+      <div><h3>Belanja</h3><ul><li><a href="catalog.html?line=calm">Calm</a></li><li><a href="catalog.html?line=flow">Flow</a></li><li><a href="catalog.html?line=pulse">Pulse</a></li></ul></div>
+      <div><h3>Bantuan</h3><ul><li><a href="#">Cek pesanan</a></li><li><a href="help.html#ukuran">Panduan ukuran</a></li><li><a href="help.html#pengiriman">Pengiriman</a></li><li><a href="help.html#tukar">Tukar ukuran</a></li><li><a href="help.html#faq">FAQ</a></li></ul></div>
+      <div><h3>Hubungi</h3><ul><li><a href="#"><i class="ti ti-brand-whatsapp" aria-hidden="true"></i> WhatsApp</a></li><li><a href="#"><i class="ti ti-brand-instagram" aria-hidden="true"></i> Instagram</a></li><li><a href="#"><i class="ti ti-mail" aria-hidden="true"></i> Email</a></li></ul></div>
+    </div>
+    <div class="legal caption"><span>© 2026 Raku</span><span><a href="#">Privasi</a> · <a href="#">Syarat</a></span></div>
+  </div>
+</footer>
+<script>
+  // placeholder data: nama model, harga, jenis, dan stok hanya contoh. Real catalog comes from the backend with the same fields
+  const LINES = {
+    calm: 'Tiap hari, ringan dan tenang. Buat kampus, nongkrong, dan jalan sore.',
+    flow: 'Serbaguna, dari pagi sampai malam. Satu pasang yang enak dipadu dengan banyak hal.',
+    pulse: 'Lebih berani, untuk yang suka tampil. Buat akhir pekan, event, dan foto.',
+    all: 'Semua sepatu Raku, dari ketiga lini.',
+  };
+  const P = (line, name, price, type, stock, i) => ({ id: line + i, line, name, price, type, stock });
+  const DATA = [
+    P('calm','Raku Calm 01',389000,'Sneakers',{39:3,40:5,41:4,42:3,43:2,44:1},1),
+    P('calm','Raku Calm 02',399000,'Sneakers',{39:2,40:4,41:4,42:3,43:1,44:0},2),
+    P('calm','Raku Calm 03',429000,'Slip-on',{39:3,40:3,41:2,42:2,43:1,44:1},3),
+    P('calm','Raku Calm 04',369000,'Sneakers',{39:4,40:4,41:3,42:3,43:2,44:2},4),
+    P('calm','Raku Calm 05',349000,'Sneakers',{39:5,40:5,41:4,42:3,43:2,44:1},5),
+    P('calm','Raku Calm 06',459000,'Slip-on',{39:0,40:0,41:0,42:0,43:0,44:0},6),
+    P('calm','Raku Calm 07',379000,'Sneakers',{39:2,40:3,41:3,42:2,43:2,44:1},7),
+    P('calm','Raku Calm 08',419000,'Sneakers',{39:1,40:2,41:3,42:2,43:1,44:0},8),
+    P('flow','Raku Flow 01',429000,'Sneakers',{39:2,40:4,41:4,42:3,43:2,44:1},1),
+    P('flow','Raku Flow 02',449000,'Sneakers',{39:3,40:3,41:3,42:3,43:2,44:1},2),
+    P('flow','Raku Flow 03',459000,'Sneakers',{39:1,40:2,41:2,42:2,43:1,44:0},3),
+    P('flow','Raku Flow 04',479000,'Slip-on',{39:2,40:2,41:3,42:2,43:1,44:1},4),
+    P('flow','Raku Flow 05',439000,'Sneakers',{39:3,40:4,41:4,42:3,43:3,44:2},5),
+    P('flow','Raku Flow 06',489000,'Sneakers',{39:1,40:1,41:2,42:1,43:0,44:0},6),
+    P('flow','Raku Flow 07',469000,'Boots',{39:0,40:1,41:2,42:2,43:1,44:0},7),
+    P('flow','Raku Flow 08',499000,'Sneakers',{39:2,40:3,41:3,42:2,43:1,44:1},8),
+    P('pulse','Raku Pulse 01',459000,'Sneakers',{39:2,40:3,41:3,42:2,43:1,44:1},1),
+    P('pulse','Raku Pulse 02',479000,'Sneakers',{39:1,40:2,41:2,42:2,43:1,44:0},2),
+    P('pulse','Raku Pulse 03',499000,'Sneakers',{39:0,40:0,41:0,42:0,43:0,44:0},3),
+    P('pulse','Raku Pulse 04',489000,'Sneakers',{39:2,40:2,41:3,42:2,43:2,44:1},4),
+    P('pulse','Raku Pulse 05',519000,'Boots',{39:1,40:2,41:2,42:1,43:1,44:0},5),
+    P('pulse','Raku Pulse 06',529000,'Sneakers',{39:1,40:1,41:2,42:1,43:0,44:0},6),
+    P('pulse','Raku Pulse 07',499000,'Slip-on',{39:2,40:2,41:2,42:1,43:1,44:0},7),
+    P('pulse','Raku Pulse 08',509000,'Sneakers',{39:1,40:2,41:2,42:2,43:1,44:1},8),
+  ];
+  const PRICES = [
+    { id: 'p1', label: 'Di bawah Rp 500 rb', min: 0, max: 499999 },
+    { id: 'p2', label: 'Rp 500 rb – 1 jt', min: 500000, max: 999999 },
+    { id: 'p3', label: 'Rp 1 – 2 jt', min: 1000000, max: 1999999 },
+    { id: 'p4', label: 'Di atas Rp 2 jt', min: 2000000, max: Infinity },
+  ];
+  const SIZES = [39, 40, 41, 42, 43, 44];
+  const PAGE = 8;
+
+  const rp = n => 'Rp ' + new Intl.NumberFormat('id-ID').format(n);
+  const soldOut = p => Object.values(p.stock).every(n => n === 0);
+
+  // pure filter: empty group = no constraint; a size matches only if it is in stock
+  function apply(list, f, sort) {
+    const out = list.filter(p =>
+      (!f.type.size || f.type.has(p.type)) &&
+      (!f.size.size || [...f.size].some(s => p.stock[s] > 0)) &&
+      (!f.price.size || PRICES.some(r => f.price.has(r.id) && p.price >= r.min && p.price <= r.max)));
+    const byStock = (a, b) => soldOut(a) - soldOut(b); // sold out always last
+    if (sort === 'low') out.sort((a, b) => byStock(a, b) || a.price - b.price);
+    else if (sort === 'high') out.sort((a, b) => byStock(a, b) || b.price - a.price);
+    else out.sort(byStock);
+    return out;
+  }
+  // self-check
+  (() => {
+    const F = o => ({ type: new Set(o.type), size: new Set(o.size), price: new Set(o.price) });
+    console.assert(apply(DATA, F({}), 'new').length === DATA.length, 'no filter keeps all');
+    console.assert(apply(DATA, F({ type: ['Slip-on'] }), 'new').every(p => p.type === 'Slip-on'), 'type');
+    console.assert(apply(DATA, F({ size: [44] }), 'new').every(p => p.stock[44] > 0), 'size in stock');
+    console.assert(apply(DATA, F({ price: ['p1'] }), 'new').every(p => p.price < 500000), 'price');
+    const low = apply(DATA, F({}), 'low').filter(p => !soldOut(p));
+    console.assert(low.every((p, i) => !i || low[i - 1].price <= p.price), 'sort low');
+    console.assert(soldOut(apply(DATA, F({}), 'low').at(-1)), 'sold out last');
+  })();
+
+  const q = new URLSearchParams(location.search);
+  // old links from pages that still use ?mood= land on "all" instead of guessing a line
+  const line = LINES[q.get('line')] ? q.get('line') : (q.has('mood') ? 'all' : 'calm');
+  const base = line === 'all' ? DATA : DATA.filter(p => p.line === line);
+  const cap = s => s[0].toUpperCase() + s.slice(1);
+  const label = line === 'all' ? 'Semua sepatu' : cap(line);
+  const $ = id => document.getElementById(id);
+  $('line-title').textContent = label;
+  $('crumb').textContent = label;
+  $('line-desc').textContent = LINES[line];
+  document.title = label + ' — Raku';
+  document.querySelectorAll('.line-tabs a').forEach(a => a.toggleAttribute('aria-current', a.dataset.line === line));
+
+  const f = { type: new Set(), size: new Set(), price: new Set() };
+  let shown = PAGE;
+
+  const uniq = k => [...new Set(base.map(p => p[k]))].sort();
+  const check = (group, value, text) => `<label class="check"><input type="checkbox" data-g="${group}" value="${value}"><span>${text}</span></label>`;
+  $('f-type').innerHTML = uniq('type').map(t => check('type', t, t)).join('');
+  $('f-price').innerHTML = PRICES.map(r => check('price', r.id, r.label)).join('');
+  $('f-size').innerHTML = SIZES.map(s => `<label class="size-check"><input type="checkbox" data-g="size" value="${s}"><span>${s}</span></label>`).join('');
+
+  const card = p => `<a class="card${soldOut(p) ? ' is-soldout' : ''}" href="product.html"><div class="photo">foto 4:5</div><div class="meta">${line === 'all' ? cap(p.line) : p.type}</div><div class="name">${p.name}</div><div class="price">${rp(p.price)}</div>${soldOut(p) ? '<div class="caption">Habis</div>' : ''}</a>`;
+
+  function render() {
+    const list = apply(base, f, $('sort').value);
+    $('grid').innerHTML = list.slice(0, shown).map(card).join('');
+    $('empty').hidden = list.length > 0;
+    $('result-count').textContent = `${list.length} sepatu`;
+    $('apply-count').textContent = list.length;
+    $('shown').textContent = `Menampilkan ${Math.min(shown, list.length)} dari ${list.length}`;
+    $('more').hidden = shown >= list.length;
+    $('more-wrap').hidden = !list.length;
+    const chips = [];
+    for (const g of ['size', 'type', 'price']) for (const v of f[g]) {
+      const text = g === 'size' ? 'EU ' + v : g === 'price' ? PRICES.find(r => r.id === v).label : v;
+      chips.push(`<button class="fchip is-active" data-g="${g}" data-v="${v}" aria-label="Hapus filter ${text}">${text}</button>`);
+    }
+    if (chips.length) chips.unshift('<span class="active-label">Hapus filter:</span>');
+    if (chips.length) chips.push('<button class="btn btn-text" data-clear style="font-size: var(--text-small); text-decoration: underline;">Hapus semua</button>');
+    $('active').innerHTML = chips.join('');
+    const n = Object.values(f).reduce((a, s) => a + s.size, 0);
+    $('filter-count').textContent = n ? `(${n})` : '';
+  }
+
+  document.querySelectorAll('.filters input').forEach(i => i.addEventListener('change', () => {
+    const v = i.dataset.g === 'size' ? Number(i.value) : i.value;
+    i.checked ? f[i.dataset.g].add(v) : f[i.dataset.g].delete(v);
+    shown = PAGE; render();
+  }));
+  const clearAll = () => { Object.values(f).forEach(s => s.clear()); document.querySelectorAll('.filters input').forEach(i => (i.checked = false)); shown = PAGE; render(); };
+  $('active').addEventListener('click', e => {
+    const b = e.target.closest('button'); if (!b) return;
+    if (b.hasAttribute('data-clear')) return clearAll();
+    const v = b.dataset.g === 'size' ? Number(b.dataset.v) : b.dataset.v;
+    f[b.dataset.g].delete(v);
+    document.querySelector(`.filters input[data-g="${b.dataset.g}"][value="${CSS.escape(b.dataset.v)}"]`).checked = false;
+    render();
+  });
+  $('clear-all').addEventListener('click', clearAll);
+  $('empty-clear').addEventListener('click', clearAll);
+  $('sort').addEventListener('change', render);
+  $('more').addEventListener('click', () => { shown += PAGE; render(); });
+
+  // mobile: filters open as a bottom sheet
+  const sheet = $('filters'), openBtn = $('filter-open');
+  const setSheet = open => {
+    sheet.classList.toggle('is-open', open);
+    openBtn.setAttribute('aria-expanded', String(open));
+    document.body.style.overflow = open ? 'hidden' : '';
+    (open ? $('filter-close') : openBtn).focus();
+  };
+  openBtn.addEventListener('click', () => setSheet(true));
+  $('filter-close').addEventListener('click', () => setSheet(false));
+  $('filter-apply').addEventListener('click', () => setSheet(false));
+  sheet.addEventListener('click', e => { if (e.target === sheet) setSheet(false); });
+  document.addEventListener('keydown', e => { if (e.key === 'Escape' && sheet.classList.contains('is-open')) setSheet(false); });
+
+  // desktop sticky sidebar: keep the whole list visible. if it is taller than the screen, let it scroll with the page
+  // until its bottom edge meets the screen bottom, then it stays put (negative sticky offset)
+  const placeFilters = () => {
+    const wide = matchMedia('(min-width: 1024px)').matches;
+    if (!wide) return sheet.style.removeProperty('--filters-top');
+    const top = 80, gap = 16; // header 64 + breathing room
+    const fit = sheet.offsetHeight + top + gap <= innerHeight;
+    sheet.style.setProperty('--filters-top', (fit ? top : innerHeight - sheet.offsetHeight - gap) + 'px');
+  };
+  new ResizeObserver(placeFilters).observe(sheet);
+  addEventListener('resize', placeFilters);
+  placeFilters();
+
+  render();
+</script>
+</body>
+</html>

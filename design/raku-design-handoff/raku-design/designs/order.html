@@ -1,0 +1,177 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pesanan RK-261127-0042 — Raku</title>
+<link rel="icon" href="../assets/logo/logo-mark.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../assets/design-tokens.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@3.19.0/dist/tabler-icons.min.css">
+<link rel="stylesheet" href="../assets/components.css">
+<link rel="stylesheet" href="../assets/layout.css">
+<script src="../assets/nav.js" defer></script>
+<style>
+  .mega-grid { grid-template-columns: repeat(2, 1fr) 1.3fr; } /* Brand column removed (one brand). Move to layout.css when every page is updated */
+  /* page layout: Order detail */
+  .od { display: grid; gap: var(--space-lg); padding-top: var(--space-lg); padding-bottom: var(--space-3xl); max-width: 1040px; }
+  .back { font-size: var(--text-small); text-decoration: none; display: inline-flex; gap: var(--space-xs); align-items: center; min-height: 44px; }
+  .od-head h1 { font-size: var(--text-h1); margin: 0; }
+  .od-head .meta { display: flex; gap: var(--space-sm); align-items: center; flex-wrap: wrap; margin-top: var(--space-xs); font-size: var(--text-small); color: var(--text-secondary); }
+  .copy { min-width: 36px; min-height: 36px; display: inline-grid; place-items: center; background: none; border: 0; cursor: pointer; color: var(--text-primary); font-size: 16px; border-radius: var(--radius-input); }
+  .copy:hover { background: var(--bg-surface); }
+
+  .box { border: 1px solid var(--border); border-radius: var(--radius-card); padding: var(--space-lg) var(--space-md); display: grid; gap: var(--space-md); }
+  .box h2 { font-family: var(--font-body); font-size: var(--text-small); font-weight: var(--weight-medium); margin: 0; }
+  .track { display: grid; gap: var(--space-sm); }
+  .track .row-kv { display: flex; justify-content: space-between; align-items: center; gap: var(--space-md); font-size: var(--text-small); }
+  .track .row-kv b { font-weight: var(--weight-medium); font-variant-numeric: tabular-nums; display: inline-flex; align-items: center; gap: var(--space-xs); }
+  .track .btn { justify-content: center; text-decoration: none; }
+  .tl .caption + .caption { margin-top: 2px; }
+
+  .items { display: grid; gap: var(--space-md); }
+  .item .thumb { background: var(--bg-surface); }
+  .lines { display: grid; gap: var(--space-sm); font-size: var(--text-small); }
+  .lines div { display: flex; justify-content: space-between; }
+  .lines .grand { font-size: var(--text-body); font-weight: var(--weight-medium); border-top: 1px solid var(--border); padding-top: var(--space-sm); }
+  .info { font-size: var(--text-small); color: var(--text-secondary); display: grid; gap: 2px; }
+  .info b { color: var(--text-primary); font-weight: var(--weight-medium); }
+  .paid { color: var(--success); display: inline-flex; gap: var(--space-xs); align-items: center; }
+
+  .help-box { background: var(--bg-surface); border-radius: var(--radius-card); padding: var(--space-lg) var(--space-md); display: grid; gap: var(--space-sm); font-size: var(--text-small); }
+  .help-box b { font-weight: var(--weight-medium); font-size: var(--text-body); }
+  .help-box .row { gap: var(--space-sm); }
+  .help-box .btn { text-decoration: none; }
+  .toast-wrap { position: fixed; left: 0; right: 0; bottom: var(--space-xl); display: flex; justify-content: center; z-index: 40; pointer-events: none; }
+  .toast-wrap .toast[hidden] { display: none; }
+
+  .col { display: grid; gap: var(--space-lg); align-content: start; }
+  @media (min-width: 768px) { .box, .help-box { padding: var(--space-lg); } }
+  @media (min-width: 1024px) {
+    .od { grid-template-columns: 1.3fr 1fr; column-gap: var(--space-2xl); align-items: start; }
+    .od > .full { grid-column: 1 / -1; }
+  }
+</style>
+</head>
+<body>
+
+<header class="header site-header">
+  <button class="menu" aria-label="Menu"><i class="ti ti-menu-2" aria-hidden="true"></i></button>
+  <a href="home.html" aria-label="Raku, beranda"><img src="../assets/logo/logo-wordmark.svg" alt="" height="26"></a>
+  <nav aria-label="Utama">
+    <div class="nav-item has-mega">
+      <button class="nav-link" aria-expanded="false" aria-controls="mega-shop">Shop <i class="ti ti-chevron-down" aria-hidden="true"></i></button>
+      <div class="mega" id="mega-shop" hidden>
+        <div class="wrap mega-grid">
+          <div><h3>Lini</h3><ul><li><a href="catalog.html?line=calm">Calm</a></li><li><a href="catalog.html?line=flow">Flow</a></li><li><a href="catalog.html?line=pulse">Pulse</a></li></ul></div>
+          <div><h3>Kategori</h3><ul><li><a href="#">Sneakers</a></li><li><a href="#">Running</a></li><li><a href="#">Loafer & derby</a></li><li><a href="#">Boots</a></li><li><a href="#">Sandal</a></li></ul></div>
+          <a class="mega-feature" href="catalog.html?line=all"><b>Semua sepatu</b><span class="muted">Lihat seluruh koleksi <i class="ti ti-arrow-right" aria-hidden="true"></i></span></a>
+        </div>
+      </div>
+    </div>
+    <div class="nav-item"><a class="nav-link" href="story.html">Our Story</a></div>
+    <div class="nav-item"><a class="nav-link" href="help.html">Help</a></div>
+  </nav>
+  <div class="icons">
+    <a href="#" aria-label="Cari"><i class="ti ti-search" aria-hidden="true"></i></a>
+    <a href="auth.html" class="acct" aria-label="Akun"><i class="ti ti-user" aria-hidden="true"></i></a>
+    <a href="#" aria-label="Keranjang, 0 barang"><i class="ti ti-shopping-bag" aria-hidden="true"></i></a>
+  </div>
+</header>
+
+<div class="mnav" id="mnav" hidden>
+  <div class="mnav-panel" role="dialog" aria-modal="true" aria-label="Menu">
+    <div class="mnav-head"><img src="../assets/logo/logo-wordmark.svg" alt="Raku" height="24"><button id="mnav-close" aria-label="Tutup menu"><i class="ti ti-x" aria-hidden="true"></i></button></div>
+    <details open><summary>Shop</summary><ul>
+      <li><a href="catalog.html?line=calm">Calm</a></li><li><a href="catalog.html?line=flow">Flow</a></li><li><a href="catalog.html?line=pulse">Pulse</a></li><li><a class="big" href="catalog.html?line=all">Semua sepatu</a></li>
+    </ul></details>
+    <a class="big" href="story.html">Our Story</a>
+    <a class="big" href="help.html">Help</a>
+    <hr>
+    <div class="sub"><a href="auth.html"><i class="ti ti-user" aria-hidden="true"></i>Masuk / daftar</a><a href="#"><i class="ti ti-package" aria-hidden="true"></i>Cek pesanan</a><a href="#"><i class="ti ti-brand-whatsapp" aria-hidden="true"></i>Chat WhatsApp</a></div>
+  </div>
+</div>
+
+<main class="wrap od">
+  <div class="full">
+    <a class="back" href="account.html?tab=orders"><i class="ti ti-arrow-left" aria-hidden="true"></i>Pesanan saya</a>
+    <div class="od-head">
+      <h1>Sedang dikirim.</h1>
+      <div class="meta"><span>RK-261127-0042</span><button class="copy" data-copy="RK-261127-0042" aria-label="Salin nomor pesanan"><i class="ti ti-copy" aria-hidden="true"></i></button><span aria-hidden="true">·</span><span>Dipesan 27 Nov 2026, 10:38</span></div>
+    </div>
+  </div>
+
+  <div class="col">
+    <section class="box" aria-labelledby="track-title" style="padding-top: var(--space-lg);">
+      <h2 id="track-title">Pengiriman</h2>
+      <div class="track">
+        <div class="row-kv"><span class="muted">Kurir</span><b>SiCepat BEST</b></div>
+        <div class="row-kv"><span class="muted">Nomor resi</span><b>004412345678 <button class="copy" data-copy="004412345678" aria-label="Salin nomor resi"><i class="ti ti-copy" aria-hidden="true"></i></button></b></div>
+        <div class="row-kv"><span class="muted">Perkiraan tiba</span><b>28–29 Nov</b></div>
+      </div>
+      <ol class="tl" aria-label="Status pesanan">
+        <li class="done"><span class="dot"></span><b>Dibayar</b><div class="caption">27 Nov, 10:42 · QRIS</div></li>
+        <li class="done"><span class="dot"></span><b>Dikemas</b><div class="caption">27 Nov, 13:15</div></li>
+        <li class="now"><span class="dot"></span><b>Dikirim</b><div class="caption">27 Nov, 16:40 · Diserahkan ke SiCepat, Jakarta Selatan</div><div class="caption">27 Nov, 21:05 · Di gudang transit Jakarta</div></li>
+        <li><span class="dot"></span><b class="muted">Sampai</b></li>
+      </ol>
+      <a class="btn btn-secondary" href="#">Lacak di situs SiCepat <i class="ti ti-external-link" aria-hidden="true"></i></a>
+    </section>
+
+    <section class="box" aria-labelledby="addr-title">
+      <h2 id="addr-title">Dikirim ke</h2>
+      <div class="info"><b>Budi Santoso</b><span>0812 3456 7890</span><span>Jl. Kemang Raya No. 10, RT 02/RW 03, Mampang Prapatan, Jakarta Selatan, DKI Jakarta 12730</span><span>Catatan: Pagar hitam, titip ke satpam</span></div>
+    </section>
+  </div>
+
+  <div class="col">
+    <section class="box" aria-labelledby="items-title">
+      <h2 id="items-title">Barang</h2>
+      <div class="items">
+        <div class="item"><div class="thumb"></div><div><a href="product.html" style="font-size: var(--text-small);">Raku Calm 01</a><div class="caption">Calm · EU 43 · 1 pasang</div></div><div style="font-size: var(--text-small); font-weight: var(--weight-medium);">Rp 389.000</div></div>
+      </div>
+      <div class="lines">
+        <div><span>Subtotal</span><span>Rp 389.000</span></div>
+        <div><span>Ongkir</span><span>Rp 18.000</span></div>
+        <div class="grand"><span>Total</span><span>Rp 407.000</span></div>
+      </div>
+      <div class="info"><span class="paid"><i class="ti ti-circle-check" aria-hidden="true"></i>Lunas via QRIS · 27 Nov, 10:42</span></div>
+    </section>
+
+    <section class="help-box" aria-labelledby="help-title">
+      <b id="help-title">Ada masalah dengan pesanan?</b>
+      <span class="muted">Ukuran nggak pas? Tukar dalam 7 hari setelah sampai, kondisi baru dan box lengkap.</span>
+      <div class="row">
+        <a class="btn btn-secondary btn-sm" href="#"><i class="ti ti-brand-whatsapp" aria-hidden="true"></i>Chat kami</a>
+        <a class="btn btn-text" href="#" style="font-size: var(--text-small); text-decoration: underline;">Cara tukar ukuran</a>
+      </div>
+    </section>
+  </div>
+</main>
+<div class="toast-wrap"><span class="toast" id="toast" role="status" hidden><i class="ti ti-check" aria-hidden="true"></i>Disalin.</span></div>
+
+<footer>
+  <div class="wrap">
+    <div class="foot">
+      <div class="stack" style="gap: var(--space-md); align-content: start;">
+        <img src="../assets/logo/logo-wordmark.svg" alt="Raku" height="32" style="justify-self: start;">
+        <p class="muted" style="margin: 0; max-width: 32ch;">Pilih pas. Jalan santai.</p>
+        <div class="pay" aria-label="Metode pembayaran"><span>QRIS</span><span>GoPay</span><span>OVO</span><span>DANA</span><span>ShopeePay</span><span>Virtual Account</span><span>Kartu</span></div>
+      </div>
+      <div><h3>Belanja</h3><ul><li><a href="catalog.html?line=calm">Calm</a></li><li><a href="catalog.html?line=flow">Flow</a></li><li><a href="catalog.html?line=pulse">Pulse</a></li></ul></div>
+      <div><h3>Bantuan</h3><ul><li><a href="#">Cek pesanan</a></li><li><a href="help.html#ukuran">Panduan ukuran</a></li><li><a href="help.html#pengiriman">Pengiriman</a></li><li><a href="help.html#tukar">Tukar ukuran</a></li><li><a href="help.html#faq">FAQ</a></li></ul></div>
+      <div><h3>Hubungi</h3><ul><li><a href="#"><i class="ti ti-brand-whatsapp" aria-hidden="true"></i> WhatsApp</a></li><li><a href="#"><i class="ti ti-brand-instagram" aria-hidden="true"></i> Instagram</a></li><li><a href="#"><i class="ti ti-mail" aria-hidden="true"></i> Email</a></li></ul></div>
+    </div>
+    <div class="legal caption"><span>© 2026 Raku</span><span><a href="#">Privasi</a> · <a href="#">Syarat</a></span></div>
+  </div>
+</footer>
+<script>
+  // demo: one shipped order; real detail and tracking come from the backend + Biteship
+  const toast = document.getElementById('toast');
+  document.querySelectorAll('[data-copy]').forEach(b => b.addEventListener('click', async () => {
+    try { await navigator.clipboard.writeText(b.dataset.copy); toast.innerHTML = '<i class="ti ti-check" aria-hidden="true"></i>Disalin.'; }
+    catch { toast.textContent = 'Gagal menyalin. Salin manual, ya.'; }
+    toast.hidden = false; clearTimeout(toast._h); toast._h = setTimeout(() => (toast.hidden = true), 2500);
+  }));
+</script>
+</body>
+</html>

@@ -1,0 +1,171 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Our Story — Raku</title>
+<link rel="icon" href="../assets/logo/logo-mark.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../assets/design-tokens.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@3.19.0/dist/tabler-icons.min.css">
+<link rel="stylesheet" href="../assets/components.css">
+<link rel="stylesheet" href="../assets/layout.css">
+<script src="../assets/nav.js" defer></script>
+<style>
+  .mega-grid { grid-template-columns: repeat(2, 1fr) 1.3fr; } /* Brand column removed (one brand). Move to layout.css when every page is updated */
+  /* page layout: Our Story */
+  .hero-story { height: 80svh; min-height: 480px; background-image: linear-gradient(to bottom, rgba(17, 17, 17, 0.5), rgba(17, 17, 17, 0) 32%), url('../assets/images/story.webp'); background-position: center, 50% 72%; } /* top scrim keeps the header readable on this busy photo. PLACEHOLDER photo, licence not verified, 722px wide */
+  .eyebrow { font-size: var(--text-caption) !important; letter-spacing: 0.04em; margin: 0 0 var(--space-sm) !important; }
+
+  .intro { display: grid; gap: var(--space-lg); }
+  .lead { font-size: clamp(22px, 3vw, 32px); line-height: 1.3; font-weight: var(--weight-medium); letter-spacing: -0.01em; margin: 0; } /* role: statement */
+  .intro-body p { margin: 0 0 var(--space-md); color: var(--text-secondary); max-width: 60ch; }
+
+  .values { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-lg); }
+  .values li { border-top: 1px solid var(--color-ink); padding-top: var(--space-md); }
+  .values .n { font-size: var(--text-caption); color: var(--text-secondary); }
+  .values h3 { font-family: var(--font-heading); font-size: var(--text-h2); font-weight: var(--heading-weight); letter-spacing: var(--heading-tracking); color: var(--text-primary); margin: var(--space-sm) 0; }
+  .values p { margin: 0; color: var(--text-secondary); font-size: var(--text-small); max-width: 40ch; }
+
+  .split { display: grid; gap: var(--space-lg); align-items: center; }
+  .split-img { background-image: url('../assets/images/line-feature.webp'); background-size: cover; background-position: 38% 50%; /* PLACEHOLDER: same factory photo as the Home feature tile. Not necessarily our factory, licence not verified */
+  aspect-ratio: 4 / 5; background-color: var(--bg-surface); border-radius: var(--radius-card); display: grid; place-items: center; color: var(--text-secondary); font-size: var(--text-caption); }
+  .split-copy h2 { margin-bottom: var(--space-sm); }
+  .split-copy > p { margin: 0 0 var(--space-lg); max-width: 44ch; }
+  .lines-list { list-style: none; margin: 0; padding: 0; }
+  .lines-list li { display: flex; justify-content: space-between; gap: var(--space-md); padding: var(--space-md) 0; border-top: 1px solid var(--border); font-size: var(--text-small); }
+  .lines-list li:last-child { border-bottom: 1px solid var(--border); }
+  .lines-list b { font-weight: var(--weight-medium); font-size: var(--text-body); }
+  .lines-list span { color: var(--text-secondary); text-align: right; }
+
+  .manifesto { margin: 0 auto; max-width: 22ch; text-align: center; font-family: var(--font-heading); font-weight: var(--heading-weight); letter-spacing: var(--heading-tracking); font-size: var(--text-h1); line-height: 1.1; }
+
+  .cta { background: var(--bg-surface); border-radius: var(--radius-card); padding: var(--space-2xl) var(--space-lg); text-align: center; display: grid; gap: var(--space-lg); }
+  .cta h2 { margin: 0; }
+
+  @media (min-width: 768px) {
+    .values { grid-template-columns: repeat(3, 1fr); }
+    .split { grid-template-columns: 1fr 1fr; gap: var(--space-2xl); }
+  }
+  @media (min-width: 1024px) {
+    .intro { grid-template-columns: 1.2fr 1fr; gap: var(--space-3xl); align-items: start; }
+    .split-img { aspect-ratio: 1 / 1; }
+    .manifesto { font-size: var(--text-display); }
+    .cta { padding: var(--space-3xl); }
+  }
+</style>
+</head>
+<body>
+
+<header class="header site-header over" id="hdr">
+  <button class="menu" aria-label="Menu"><i class="ti ti-menu-2" aria-hidden="true"></i></button>
+  <a href="home.html" aria-label="Raku, beranda"><img src="../assets/logo/logo-wordmark.svg" alt="" height="26"></a>
+  <nav aria-label="Utama">
+    <div class="nav-item has-mega">
+      <button class="nav-link" aria-expanded="false" aria-controls="mega-shop">Shop <i class="ti ti-chevron-down" aria-hidden="true"></i></button>
+      <div class="mega" id="mega-shop" hidden>
+        <div class="wrap mega-grid">
+          <div><h3>Lini</h3><ul><li><a href="catalog.html?line=calm">Calm</a></li><li><a href="catalog.html?line=flow">Flow</a></li><li><a href="catalog.html?line=pulse">Pulse</a></li></ul></div>
+          <div><h3>Kategori</h3><ul><li><a href="#">Sneakers</a></li><li><a href="#">Running</a></li><li><a href="#">Loafer & derby</a></li><li><a href="#">Boots</a></li><li><a href="#">Sandal</a></li></ul></div>
+          <a class="mega-feature" href="catalog.html?line=all"><b>Semua sepatu</b><span class="muted">Lihat seluruh koleksi <i class="ti ti-arrow-right" aria-hidden="true"></i></span></a>
+        </div>
+      </div>
+    </div>
+    <div class="nav-item"><a class="nav-link" href="story.html" aria-current="page">Our Story</a></div>
+    <div class="nav-item"><a class="nav-link" href="help.html">Help</a></div>
+  </nav>
+  <div class="icons">
+    <a href="#" aria-label="Cari"><i class="ti ti-search" aria-hidden="true"></i></a>
+    <a href="auth.html" class="acct" aria-label="Akun"><i class="ti ti-user" aria-hidden="true"></i></a>
+    <a href="#" aria-label="Keranjang, 0 barang"><i class="ti ti-shopping-bag" aria-hidden="true"></i></a>
+  </div>
+</header>
+
+<div class="mnav" id="mnav" hidden>
+  <div class="mnav-panel" role="dialog" aria-modal="true" aria-label="Menu">
+    <div class="mnav-head"><img src="../assets/logo/logo-wordmark.svg" alt="Raku" height="24"><button id="mnav-close" aria-label="Tutup menu"><i class="ti ti-x" aria-hidden="true"></i></button></div>
+    <details open><summary>Shop</summary><ul>
+      <li><a href="catalog.html?line=calm">Calm</a></li><li><a href="catalog.html?line=flow">Flow</a></li><li><a href="catalog.html?line=pulse">Pulse</a></li><li><a class="big" href="catalog.html?line=all">Semua sepatu</a></li>
+    </ul></details>
+    <a class="big" href="story.html">Our Story</a>
+    <a class="big" href="help.html">Help</a>
+    <hr>
+    <div class="sub"><a href="auth.html"><i class="ti ti-user" aria-hidden="true"></i>Masuk / daftar</a><a href="#"><i class="ti ti-package" aria-hidden="true"></i>Cek pesanan</a><a href="#"><i class="ti ti-brand-whatsapp" aria-hidden="true"></i>Chat WhatsApp</a></div>
+  </div>
+</div>
+
+<main>
+<!-- DRAFT: cerita Raku ditulis dari keputusan sejauh ini. Klaim "rancangan sendiri, dibuat di Indonesia" dan janji layanan belum dikonfirmasi. -->
+  <section class="hero hero-story" aria-label="Our Story" style="padding: 0;">
+    <div class="wrap hero-copy">
+      <p class="eyebrow">Our Story</p>
+      <h1>Raku artinya nyaman.</h1>
+      <p>Dalam bahasa Jepang, raku berarti mudah dan nyaman. Itu yang kami cari dari sepatu: trendy hari ini, tetap enak dipakai besok.</p>
+    </div>
+  </section>
+
+  <section class="wrap">
+    <div class="intro">
+      <p class="lead">Raku lahir dari hal sederhana: memilih sepatu yang pas itu harusnya santai, bukan bikin ragu.</p>
+      <div class="intro-body">
+        <p>Terlalu banyak pilihan, terlalu banyak model yang mirip, terlalu banyak promo yang bikin buru-buru. Kami mau sepatu yang tenang. Yang kamu pilih tanpa banyak mikir, dan enak dipakai seharian.</p>
+        <p>Jadi kami merancang sendiri. Siluet bersih, warna yang mudah dipadu, dan dibuat di Indonesia untuk dipakai tiap hari.</p>
+      </div>
+    </div>
+  </section>
+
+  <section class="wrap">
+    <div class="sec-head"><h2>Yang kami pegang</h2></div>
+    <ol class="values">
+      <li><span class="n">01</span><h3>Dirancang sendiri</h3><p>Dari siluet sampai warna, kami rancang sendiri. Kalau belum pas, nggak kami jual.</p></li>
+      <li><span class="n">02</span><h3>Dibuat di Indonesia</h3><p>Diproduksi di Indonesia. Kalau ada yang mau kamu tahu soal bahan atau pembuatannya, tanya saja.</p></li>
+      <li><span class="n">03</span><h3>Jalan santai</h3><p>Tanpa hitung mundur, tanpa drama. Tukar ukuran gampang, info jelas, dan kami bisa dihubungi kapan saja.</p></li>
+    </ol>
+  </section>
+
+  <section class="wrap">
+    <div class="split">
+      <div class="split-img" role="img" aria-label="Proses pembuatan sepatu di lini produksi"></div>
+      <div class="split-copy">
+        <h2>Tiga lini, satu tempo.</h2>
+        <p class="muted">Kami nggak mengelompokkan sepatu cuma dari jenisnya. Kami mulai dari tempo kamu: pelan, mengalir, atau berani.</p>
+        <ul class="lines-list">
+          <li><b>Calm</b><span>Tiap hari, ringan dan tenang</span></li>
+          <li><b>Flow</b><span>Serbaguna, dari pagi sampai malam</span></li>
+          <li><b>Pulse</b><span>Lebih berani, untuk yang suka tampil</span></li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <section class="wrap">
+    <blockquote class="manifesto">Sepatu yang pas bikin kamu lupa sedang pakai sepatu. Kamu cuma ingat perjalanannya.</blockquote>
+  </section>
+
+  <section class="wrap">
+    <div class="cta">
+      <h2>Mulai pilih yang pas.</h2>
+      <div class="row" style="justify-content: center;">
+        <a class="btn btn-primary" href="home.html#lines" style="text-decoration: none;">Lihat koleksi</a>
+        <a class="btn btn-secondary" href="#" style="text-decoration: none;">Cara tukar ukuran</a>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <div class="wrap">
+    <div class="foot">
+      <div class="stack" style="gap: var(--space-md); align-content: start;">
+        <img src="../assets/logo/logo-wordmark.svg" alt="Raku" height="32" style="justify-self: start;">
+        <p class="muted" style="margin: 0; max-width: 32ch;">Pilih pas. Jalan santai.</p>
+        <div class="pay" aria-label="Metode pembayaran"><span>QRIS</span><span>GoPay</span><span>OVO</span><span>DANA</span><span>ShopeePay</span><span>Virtual Account</span><span>Kartu</span></div>
+      </div>
+      <div><h3>Belanja</h3><ul><li><a href="catalog.html?line=calm">Calm</a></li><li><a href="catalog.html?line=flow">Flow</a></li><li><a href="catalog.html?line=pulse">Pulse</a></li></ul></div>
+      <div><h3>Bantuan</h3><ul><li><a href="#">Cek pesanan</a></li><li><a href="help.html#ukuran">Panduan ukuran</a></li><li><a href="help.html#pengiriman">Pengiriman</a></li><li><a href="help.html#tukar">Tukar ukuran</a></li><li><a href="help.html#faq">FAQ</a></li></ul></div>
+      <div><h3>Hubungi</h3><ul><li><a href="#"><i class="ti ti-brand-whatsapp" aria-hidden="true"></i> WhatsApp</a></li><li><a href="#"><i class="ti ti-brand-instagram" aria-hidden="true"></i> Instagram</a></li><li><a href="#"><i class="ti ti-mail" aria-hidden="true"></i> Email</a></li></ul></div>
+    </div>
+    <div class="legal caption"><span>© 2026 Raku</span><span><a href="#">Privasi</a> · <a href="#">Syarat</a></span></div>
+  </div>
+</footer>
+</body>
+</html>

@@ -1,0 +1,504 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Raku — Pilih pas. Jalan santai.</title>
+<link rel="icon" href="../assets/logo/logo-mark.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../assets/design-tokens.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@3.19.0/dist/tabler-icons.min.css">
+<link rel="stylesheet" href="../assets/components.css">
+<link rel="stylesheet" href="../assets/layout.css">
+<script src="../assets/nav.js" defer></script>
+<script>document.documentElement.classList.add('js')</script>
+<style>
+  /* page layout: Home */
+
+
+
+  /* step text: words turn from grey to ink one by one as you scroll, like footsteps */
+  .stepline { height: 240vh; padding: 0; position: relative; }
+  .stepline-pin { position: sticky; top: 0; height: 100svh; display: grid; place-items: center; }
+  .stepline p { margin: 0 auto; max-width: 22ch; text-align: center; font-size: clamp(28px, 6.4vw, 64px); line-height: 1.25; font-weight: var(--weight-medium); letter-spacing: -0.01em; }
+  .stepline .w { color: var(--text-disabled); transition: color 250ms ease; }
+  .stepline .w.on { color: var(--text-primary); }
+  .stepline .pill { display: inline-block; width: 2.1em; height: 0.9em; border-radius: var(--radius-pill); vertical-align: -0.08em; margin: 0 0.12em; background: var(--bg-surface) center / cover no-repeat; opacity: 0.35; transform: scale(0.9); transition: opacity var(--duration-base) var(--ease-out-strong), transform var(--duration-base) var(--ease-out-strong); }
+  .stepline .pill.on { opacity: 1; transform: none; }
+  /* one photo, three crops: each pill zooms (300%) onto a different shoe (blue, pink, black) */
+  .stepline .pill { background-image: url('../assets/images/step.webp'); background-size: 300% auto; background-color: var(--color-ink); }
+  .stepline .p1 { background-position: 24% 35%; }
+  .stepline .p2 { background-position: 35% 76%; }
+  .stepline .p3 { background-position: 42% 11%; }
+  @media (prefers-reduced-motion: reduce) {
+    .stepline { height: auto; padding: var(--space-3xl) 0; }
+    .stepline-pin { position: static; height: auto; }
+    .stepline .w, .stepline .pill { color: var(--text-primary); opacity: 1; transform: none; transition: none; }
+  }
+
+
+
+  .mega-grid { grid-template-columns: repeat(2, 1fr) 1.3fr; } /* Brand column removed (one brand). Move to layout.css when every page is updated */
+
+  /* lines bento: feature photo on the left, one tile per line on the right; mobile = feature on top, then 2 + 1 */
+  .bento-head { text-align: center; margin-bottom: var(--space-xl); }
+  .bento-head h2 { font-size: var(--text-h1); line-height: 1.1; margin: 0; }
+  .bento-head h2 em { font-style: normal; color: var(--text-secondary); }
+  .bento-head p { margin: var(--space-sm) 0 0; color: var(--text-secondary); }
+  .bento { display: grid; gap: var(--space-sm); grid-template-columns: 1fr 1fr; grid-template-areas: "feat feat" "a b" "c c"; }
+  .tile { position: relative; overflow: hidden; border-radius: var(--radius-card); background: var(--color-stone) center / cover no-repeat; text-decoration: none; color: var(--color-white); min-height: 220px; display: flex; flex-direction: column; align-items: flex-start; justify-content: flex-end; gap: var(--space-xs); padding: var(--space-sm); }
+  .tile .ph { position: absolute; inset: 0; display: grid; place-items: center; font-size: var(--text-caption); color: var(--color-white); opacity: 0.6; text-align: center; padding: var(--space-md); }
+  .tile-label { position: relative; z-index: 1; display: inline-flex; align-items: center; gap: var(--space-xs); background: var(--color-white); color: var(--text-primary); border-radius: var(--radius-pill); padding: var(--space-xs) var(--space-md); font-size: var(--text-small); font-weight: var(--weight-medium); }
+  /* PLACEHOLDER photos (licence not verified): line-pulse shows another brand's shoes, line-feature is a factory that is not necessarily ours */
+  .t-a { grid-area: a; background-color: var(--color-ink); background-image: url('../assets/images/line-calm.png'); background-position: 50% 88%; }
+  .t-b { grid-area: b; background-color: var(--color-stone); background-image: url('../assets/images/line-flow.png'); background-position: 50% 60%; }
+  .t-c { grid-area: c; background-color: var(--color-ink); background-image: url('../assets/images/line-pulse.png'); background-position: 60% 92%; }
+  .tile-sub { position: relative; z-index: 1; font-size: var(--text-caption); color: var(--color-white); opacity: 0.85; }
+  .feat { grid-area: feat; min-height: 480px; background-color: var(--color-ink); background-image: url('../assets/images/line-feature.webp'); background-position: 40% 50%; flex-direction: column; justify-content: space-between; align-items: center; text-align: center; padding: var(--space-xl) var(--space-lg); }
+  .feat::after { content: ''; position: absolute; inset: 0; background: linear-gradient(to bottom, rgba(17, 17, 17, 0.35), rgba(17, 17, 17, 0) 35%, rgba(17, 17, 17, 0.25) 50%, rgba(17, 17, 17, 0.78)); } /* scrim: keeps text readable on any photo */
+  .feat > * { position: relative; z-index: 1; }
+  .feat h3 { font-family: var(--font-heading); font-weight: var(--heading-weight); letter-spacing: var(--heading-tracking); font-size: var(--text-h1); line-height: 1.05; color: var(--color-white); margin: 0; }
+  .feat .feat-copy { display: grid; gap: var(--space-md); justify-items: center; }
+  .feat p { margin: 0; max-width: 36ch; font-size: var(--text-small); color: var(--color-white); opacity: 0.9; }
+  .feat .btn { text-decoration: none; }
+  @media (min-width: 1024px) {
+    .bento { grid-template-columns: 1.6fr 1fr; grid-template-rows: repeat(3, 1fr); grid-template-areas: "feat a" "feat b" "feat c"; height: min(720px, 80vh); gap: var(--space-md); }
+    .tile { min-height: 0; padding: var(--space-md); }
+    .feat { min-height: 0; padding: var(--space-2xl); }
+    .bento-head h2 { font-size: var(--text-display); }
+  }
+
+
+  /* picks: one horizontal rail on every screen, filtered by line chips */
+  .picks-head { align-items: flex-end; gap: var(--space-md); }
+  .picks-head a { white-space: nowrap; }
+  .picks-bar { display: flex; justify-content: space-between; align-items: center; gap: var(--space-md); margin-bottom: var(--space-md); }
+  .picks-chips { display: flex; gap: var(--space-sm); overflow-x: auto; scrollbar-width: none; }
+  .picks-chips .fchip { white-space: nowrap; }
+  .rail-x { scroll-behavior: smooth; }
+  .rail-x .card[hidden] { display: none; }
+  @media (min-width: 1024px) {
+    .rail.rail-x { grid-auto-flow: column; grid-template-columns: none; grid-auto-columns: calc((100% - 3 * var(--space-md)) / 4); overflow-x: auto; }
+  }
+  @media (prefers-reduced-motion: reduce) { .rail-x { scroll-behavior: auto; } }
+
+
+
+  @media (min-width: 768px) {
+    }
+  @media (min-width: 1024px) {
+  }
+
+  /* underline-first: pills stay only on main CTAs (hero, feature); everything else is text + underline */
+
+  .picks-bar { border-bottom: 1px solid var(--border); }
+  .picks-chips { gap: var(--space-lg); }
+
+  .tile { border-radius: 0; transition: transform var(--duration-press) var(--ease-out-strong); }
+  .tile:active { transform: scale(0.98); }
+  .tile:not(.feat)::after { content: ''; position: absolute; inset: 50% 0 0; background: linear-gradient(to top, rgba(17, 17, 17, 0.55), rgba(17, 17, 17, 0)); } /* scrim for the white label */
+  .tile-label { background: none; color: var(--color-white); padding: 0; border-radius: 0; text-decoration: underline; text-underline-offset: 6px; text-decoration-thickness: 1px; font-size: var(--text-body); }
+  @media (hover: hover) and (pointer: fine) { .tile:hover .tile-label { text-decoration-thickness: 2px; } }
+
+  /* statement: one big sentence, reveals once on enter */
+  .statement { border-top: 1px solid var(--color-ink); padding-top: var(--space-xl); }
+  .statement-text { max-width: 22ch; font-size: clamp(28px, 5.4vw, 64px); line-height: 1.2; font-weight: var(--weight-medium); letter-spacing: -0.01em; margin: 0; } /* role: statement, same as .stepline */
+  .statement-text span { display: block; }
+  .statement-text .l2 { color: var(--text-secondary); } /* Stone, not Disabled: this is readable text */
+  .statement-foot { display: flex; flex-wrap: wrap; gap: 0 var(--space-xl); margin-top: var(--space-xl); font-size: var(--text-small); }
+  .statement-foot a { display: inline-flex; align-items: center; min-height: 44px; color: inherit; text-decoration: none; background: linear-gradient(currentColor, currentColor) 0 calc(50% + 12px) / 100% 1px no-repeat; transition: background-size 400ms var(--ease-out-strong); }
+  /* hidden start state only when JS runs, so no-JS shows everything */
+  .js .statement .l1, .js .statement .l2 { opacity: 0; transform: translateY(12px); transition: opacity 600ms var(--ease-out-strong), transform 600ms var(--ease-out-strong); }
+  .js .statement .l2 { transition-delay: 150ms; }
+  .js .statement .statement-foot a { background-size: 0 1px; }
+  .statement.in .l1, .statement.in .l2 { opacity: 1; transform: none; }
+  .statement.in .statement-foot a { background-size: 100% 1px; }
+  .statement.in .statement-foot a:nth-child(1) { transition-delay: 500ms; }
+  .statement.in .statement-foot a:nth-child(2) { transition-delay: 540ms; }
+  .statement.in .statement-foot a:nth-child(3) { transition-delay: 570ms; }
+  @media (hover: hover) and (pointer: fine) { .statement.in .statement-foot a:hover { background-size: 100% 2px; transition: background-size 150ms ease; transition-delay: 0ms; } }
+  @media (prefers-reduced-motion: reduce) {
+    .js .statement .l1, .js .statement .l2 { transform: none; transition-property: opacity; }
+    .js .statement .statement-foot a { background-size: 100% 1px; transition: none; }
+  }
+
+
+  /* hero carousel. Motion rules (emil-design-eng): strong ease-out, no dip to black in the crossfade,
+     caption enters staggered and exits fast, progress line pauses in place, press + hover feedback on controls.
+     The curve is local on purpose: the global --ease-out token is shared by every page. */
+  .hero-carousel { --hero-ease: var(--ease-out-strong); --hero-fade: 600ms; touch-action: pan-y; user-select: none; -webkit-user-select: none; }
+  .hero-carousel::after { display: none; }
+  .hero-track { position: absolute; inset: 0; }
+  /* outgoing slide stays fully opaque until the incoming one covers it, then drops out: two half-fades would dip to black */
+  .hero-slide { position: absolute; inset: 0; z-index: 0; display: flex; align-items: flex-end; background: var(--color-ink) center / cover no-repeat; opacity: 0; transition: opacity 0ms linear var(--hero-fade); }
+  .hero-slide.is-active { z-index: 1; opacity: 1; transition: opacity var(--hero-fade) var(--hero-ease); }
+  .hero-slide::after { content: ''; position: absolute; inset: 35% 0 0; background: linear-gradient(to top, rgba(17, 17, 17, 0.7), rgba(17, 17, 17, 0)); } /* bottom scrim: caption and progress lines stay readable on bright photos */
+  .hero-slide::before { content: ''; position: absolute; inset: 0 0 auto; height: 200px; background: linear-gradient(to bottom, rgba(17, 17, 17, 0.45), rgba(17, 17, 17, 0)); } /* top scrim: white logo and nav stay readable over bright sky */
+  .hero-slide .hero-copy { padding-bottom: calc(var(--space-2xl) + 44px); }
+  /* exit: fast and quiet. enter: slower, after the old caption is gone, title then paragraph (70ms stagger) */
+  .hero-slide .hero-copy > * { opacity: 0; transform: translateY(8px); transition: opacity 150ms ease-out, transform 150ms ease-out; }
+  .hero-slide.is-active .hero-copy > * { opacity: 1; transform: none; transition: opacity 500ms var(--hero-ease) 200ms, transform 500ms var(--hero-ease) 200ms; }
+  .hero-slide.is-active .hero-copy > :nth-child(2) { transition-delay: 270ms; }
+  @starting-style { .hero-slide.is-active .hero-copy > * { opacity: 0; transform: translateY(8px); } } /* first slide also enters on page load */
+  .hero .hero-title { font-family: var(--font-heading); font-size: var(--text-display); line-height: 1.02; margin: 0; color: var(--color-white); font-weight: var(--heading-weight); letter-spacing: var(--heading-tracking); }
+  .hero-slide .hero-copy > p:not(.hero-title) { color: rgba(255, 255, 255, 0.85); }
+  .hero-ctrl { position: absolute; left: 0; right: 0; bottom: var(--space-lg); z-index: 2; display: flex; align-items: center; justify-content: space-between; }
+  .hero-dots { display: flex; gap: var(--space-sm); }
+  .hero-dot { width: 44px; height: 44px; padding: 0; background: none; border: 0; cursor: pointer; display: flex; align-items: center; }
+  .hero-dot span { position: relative; display: block; width: 100%; height: 2px; background: rgba(255, 255, 255, 0.35); overflow: hidden; transition: transform 160ms var(--hero-ease), background-color 160ms ease; }
+  .hero-dot span::after { content: ''; position: absolute; inset: 0; background: var(--color-white); transform: scaleX(0); transform-origin: left; }
+  /* progress is a constant-speed timer, so linear; hold = pause in place (no jump, no restart) */
+  .hero-dot[aria-current] span::after { animation: hero-fill var(--hero-delay, 6s) linear forwards; }
+  .hero-carousel.is-held .hero-dot[aria-current] span::after { animation-play-state: paused; }
+  .hero-carousel.is-paused .hero-dot[aria-current] span::after { animation: none; transform: scaleX(1); }
+  @keyframes hero-fill { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+  .hero-dot:active span { transform: scaleY(1.5); }
+  .hero-pause { width: 44px; height: 44px; background: none; border: 0; color: var(--color-white); font-size: 20px; cursor: pointer; display: grid; place-items: center; opacity: 0.85; transition: transform 160ms var(--hero-ease), opacity 160ms ease; }
+  .hero-pause:active { transform: scale(0.95); }
+  @media (hover: hover) and (pointer: fine) {
+    .hero-dot:hover span { transform: scaleY(2); background-color: rgba(255, 255, 255, 0.55); }
+    .hero-pause:hover { opacity: 1; }
+  }
+  .hero-dot:focus-visible, .hero-pause:focus-visible { box-shadow: var(--focus-ring); }
+  @media (min-width: 1024px) { .hero-slide .hero-copy { padding-bottom: calc(var(--space-3xl) + 24px); } .hero-ctrl { bottom: var(--space-xl); } }
+  /* reduced motion = gentler, not zero: keep the opacity fades, drop the movement */
+  @media (prefers-reduced-motion: reduce) {
+    .hero-carousel { --hero-fade: 200ms; }
+    .hero-slide .hero-copy > *, .hero-slide.is-active .hero-copy > :nth-child(n) { transform: none; transition: opacity 200ms ease; transition-delay: 0ms; }
+    .hero-dot span, .hero-pause { transition: none; }
+  }
+
+  /* picks rail: grab + drag with a mouse, snaps to the nearest card on release */
+  .rail-x { cursor: grab; }
+  .rail-x.is-dragging { cursor: grabbing; scroll-snap-type: none; scroll-behavior: auto; user-select: none; }
+  .rail-x.is-dragging .card { pointer-events: none; }
+</style>
+</head>
+<body>
+
+<header class="header site-header over" id="hdr">
+  <button class="menu" aria-label="Menu"><i class="ti ti-menu-2" aria-hidden="true"></i></button>
+  <a href="home.html" aria-label="Raku, beranda"><img src="../assets/logo/logo-wordmark.svg" alt="" height="26"></a>
+  <nav aria-label="Utama">
+    <div class="nav-item has-mega">
+      <button class="nav-link" aria-expanded="false" aria-controls="mega-shop">Shop <i class="ti ti-chevron-down" aria-hidden="true"></i></button>
+      <div class="mega" id="mega-shop" hidden>
+        <div class="wrap mega-grid">
+          <div><h3>Lini</h3><ul><li><a href="catalog.html?line=calm">Calm</a></li><li><a href="catalog.html?line=flow">Flow</a></li><li><a href="catalog.html?line=pulse">Pulse</a></li></ul></div>
+          <div><h3>Kategori</h3><ul><li><a href="#">Sneakers</a></li><li><a href="#">Running</a></li><li><a href="#">Loafer & derby</a></li><li><a href="#">Boots</a></li><li><a href="#">Sandal</a></li></ul></div>
+          <a class="mega-feature" href="catalog.html?line=all"><b>Semua sepatu</b><span class="muted">Lihat seluruh koleksi <i class="ti ti-arrow-right" aria-hidden="true"></i></span></a>
+        </div>
+      </div>
+    </div>
+    <div class="nav-item"><a class="nav-link" href="story.html">Our Story</a></div>
+    <div class="nav-item"><a class="nav-link" href="help.html">Help</a></div>
+  </nav>
+  <div class="icons">
+    <a href="#" aria-label="Cari"><i class="ti ti-search" aria-hidden="true"></i></a>
+    <a href="auth.html" class="acct" aria-label="Akun"><i class="ti ti-user" aria-hidden="true"></i></a>
+    <a href="#" aria-label="Keranjang, 0 barang"><i class="ti ti-shopping-bag" aria-hidden="true"></i></a>
+  </div>
+</header>
+
+<div class="mnav" id="mnav" hidden>
+  <div class="mnav-panel" role="dialog" aria-modal="true" aria-label="Menu">
+    <div class="mnav-head"><img src="../assets/logo/logo-wordmark.svg" alt="Raku" height="24"><button id="mnav-close" aria-label="Tutup menu"><i class="ti ti-x" aria-hidden="true"></i></button></div>
+    <details open><summary>Shop</summary><ul>
+      <li><a href="catalog.html?line=calm">Calm</a></li><li><a href="catalog.html?line=flow">Flow</a></li><li><a href="catalog.html?line=pulse">Pulse</a></li><li><a class="big" href="catalog.html?line=all">Semua sepatu</a></li>
+    </ul></details>
+    <a class="big" href="story.html">Our Story</a>
+    <a class="big" href="help.html">Help</a>
+    <hr>
+    <div class="sub"><a href="auth.html"><i class="ti ti-user" aria-hidden="true"></i>Masuk / daftar</a><a href="#"><i class="ti ti-package" aria-hidden="true"></i>Cek pesanan</a><a href="#"><i class="ti ti-brand-whatsapp" aria-hidden="true"></i>Chat WhatsApp</a></div>
+  </div>
+</div>
+
+<main>
+  <section class="hero hero-carousel" aria-roledescription="carousel" aria-label="Sorotan Raku" style="padding: 0;">
+    <div class="hero-track">
+      <div class="hero-slide is-active" role="group" aria-roledescription="slide" aria-label="1 dari 4" style="background-image: url('../assets/images/hero.png');">
+        <div class="wrap hero-copy">
+          <h1 class="hero-title">Pilih pas.<br>Jalan santai.</h1>
+          <!-- DRAFT: klaim 'rancangan sendiri, dibuat di Indonesia' belum dikonfirmasi -->
+          <p>Sepatu rancangan sendiri, dibuat di Indonesia.</p>
+        </div>
+      </div>
+      <div class="hero-slide" role="group" aria-roledescription="slide" aria-label="2 dari 4" aria-hidden="true" style="background-image: url('../assets/images/hero-2.webp');">
+        <div class="wrap hero-copy">
+          <p class="hero-title">Banyak pilihan,<br>satu yang pas.</p>
+          <p>Tiga lini, satu tempo: Calm, Flow, Pulse.</p>
+        </div>
+      </div>
+      <div class="hero-slide" role="group" aria-roledescription="slide" aria-label="3 dari 4" aria-hidden="true" style="background-image: url('../assets/images/hero-3.png');">
+        <div class="wrap hero-copy">
+          <p class="hero-title">Gerak lebih<br>ringan.</p>
+          <p>Ringan di kaki, tenang di mata.</p>
+        </div>
+      </div>
+      <div class="hero-slide" role="group" aria-roledescription="slide" aria-label="4 dari 4" aria-hidden="true" style="background-image: url('../assets/images/hero-4.webp');">
+        <div class="wrap hero-copy">
+          <p class="hero-title">Dari kafe<br>sampai kantor.</p>
+          <p>Satu gaya santai yang tetap rapi, buat setiap momen.</p>
+        </div>
+      </div>
+    </div>
+    <div class="wrap hero-ctrl">
+      <div class="hero-dots"><button class="hero-dot" aria-label="Slide 1 dari 4" aria-current="true"><span></span></button><button class="hero-dot" aria-label="Slide 2 dari 4"><span></span></button><button class="hero-dot" aria-label="Slide 3 dari 4"><span></span></button><button class="hero-dot" aria-label="Slide 4 dari 4"><span></span></button></div>
+      <button class="hero-pause" aria-label="Jeda slide" aria-pressed="false"><i class="ti ti-player-pause" aria-hidden="true"></i></button>
+    </div>
+  </section>
+
+  <section class="stepline" aria-label="Tentang Raku">
+    <div class="stepline-pin wrap">
+      <p id="stepline">Melangkah ke kota <span class="pill p1" aria-hidden="true"></span> dengan sepatu yang kami rancang sendiri. Trendy hari ini <span class="pill p2" aria-hidden="true"></span> tetap klasik besok, dan selalu <span class="pill p3" aria-hidden="true"></span> nyaman.</p>
+    </div>
+  </section>
+
+
+  <section class="wrap" id="lines">
+    <div class="bento-head">
+      <h2>Tiga lini, <em>satu</em> tempo.</h2>
+      <p>Pilih sepatu dari tempo kamu, bukan dari raknya.</p>
+    </div>
+    <div class="bento">
+      <a class="tile t-a" href="catalog.html?line=calm"><span class="tile-label">Calm</span><span class="tile-sub">Tiap hari, ringan dan tenang.</span></a>
+      <a class="tile t-b" href="catalog.html?line=flow"><span class="tile-label">Flow</span><span class="tile-sub">Serbaguna, dari pagi sampai malam.</span></a>
+      <div class="tile feat">
+        <h3>Dirancang<br>sendiri.</h3>
+        <div class="feat-copy">
+          <p>Dari kampus sampai kondangan, dari lari pagi sampai nongkrong malam. Sepatu yang pas buat setiap momen.</p>
+          <a class="btn btn-light" href="catalog.html?line=all">Lihat semua sepatu</a>
+        </div>
+      </div>
+      <a class="tile t-c" href="catalog.html?line=pulse"><span class="tile-label">Pulse</span><span class="tile-sub">Lebih berani, untuk yang suka tampil.</span></a>
+    </div>
+  </section>
+
+  <section class="wrap" id="picks">
+    <div class="sec-head picks-head">
+      <div><h2>Pilihan kami.</h2><p class="muted">Mulai dari sini, dari tiap lini.</p></div>
+      <a href="catalog.html?line=all" id="picks-all">Lihat semua <i class="ti ti-arrow-right" aria-hidden="true"></i></a>
+    </div>
+    <div class="picks-bar">
+      <div class="picks-chips" role="group" aria-label="Pilih lini">
+        <button class="fchip" data-m="all" aria-pressed="true">Semua</button>
+        <button class="fchip" data-m="calm" aria-pressed="false">Calm</button>
+        <button class="fchip" data-m="flow" aria-pressed="false">Flow</button>
+        <button class="fchip" data-m="pulse" aria-pressed="false">Pulse</button>
+      </div>
+    </div>
+    <div class="rail rail-x" id="picks-rail" tabindex="0" aria-label="Pilihan sepatu">
+      <!-- placeholder: nama model dan harga contoh, belum data sungguhan -->
+      <a data-line="calm" class="card" href="product.html"><div class="photo">foto 4:5</div><div class="meta">Calm</div><div class="name">Raku Calm 01</div><div class="price">Rp 389.000</div></a>
+      <a data-line="flow" class="card" href="product.html"><div class="photo">foto 4:5</div><div class="meta">Flow</div><div class="name">Raku Flow 01</div><div class="price">Rp 429.000</div></a>
+      <a data-line="pulse" class="card" href="product.html"><div class="photo">foto 4:5</div><div class="meta">Pulse</div><div class="name">Raku Pulse 01</div><div class="price">Rp 459.000</div></a>
+      <a data-line="calm" class="card" href="product.html"><div class="photo">foto 4:5</div><div class="meta">Calm</div><div class="name">Raku Calm 02</div><div class="price">Rp 399.000</div></a>
+      <a data-line="flow" class="card" href="product.html"><div class="photo">foto 4:5</div><div class="meta">Flow</div><div class="name">Raku Flow 02</div><div class="price">Rp 449.000</div></a>
+      <a data-line="pulse" class="card" href="product.html"><div class="photo">foto 4:5</div><div class="meta">Pulse</div><div class="name">Raku Pulse 02</div><div class="price">Rp 479.000</div></a>
+      <a data-line="calm" class="card" href="product.html"><div class="photo">foto 4:5</div><div class="meta">Calm</div><div class="name">Raku Calm 03</div><div class="price">Rp 429.000</div></a>
+      <a data-line="flow" class="card" href="product.html"><div class="photo">foto 4:5</div><div class="meta">Flow</div><div class="name">Raku Flow 03</div><div class="price">Rp 459.000</div></a>
+      <a data-line="pulse" class="card is-soldout" href="product.html"><div class="photo">foto 4:5</div><div class="meta">Pulse</div><div class="name">Raku Pulse 03</div><div class="price">Rp 499.000</div><div class="caption">Habis</div></a>
+      <a data-line="calm" class="card" href="product.html"><div class="photo">foto 4:5</div><div class="meta">Calm</div><div class="name">Raku Calm 04</div><div class="price">Rp 369.000</div></a>
+      <a data-line="flow" class="card" href="product.html"><div class="photo">foto 4:5</div><div class="meta">Flow</div><div class="name">Raku Flow 04</div><div class="price">Rp 479.000</div></a>
+      <a data-line="pulse" class="card" href="product.html"><div class="photo">foto 4:5</div><div class="meta">Pulse</div><div class="name">Raku Pulse 04</div><div class="price">Rp 489.000</div></a>
+    </div>
+  </section>
+
+  <!-- DRAFT: klaim "didesain sendiri, diproduksi di Indonesia" belum dikonfirmasi -->
+  <section class="wrap">
+    <div class="statement">
+      <p class="statement-text"><span class="l1">Kami merancang sepatu sendiri, dan membuatnya di Indonesia.</span> <span class="l2">Tanpa ribet, tanpa buru-buru.</span></p>
+      <div class="statement-foot"><a href="story.html">Rancangan sendiri</a><a href="story.html">Dibuat di Indonesia</a><a href="story.html">Baca cerita kami</a></div>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <div class="wrap">
+    <div class="foot">
+      <div class="stack" style="gap: var(--space-md); align-content: start;">
+        <img src="../assets/logo/logo-wordmark.svg" alt="Raku" height="32" style="justify-self: start;">
+        <p class="muted" style="margin: 0; max-width: 32ch;">Pilih pas. Jalan santai.</p>
+        <div class="pay" aria-label="Metode pembayaran"><span>QRIS</span><span>GoPay</span><span>OVO</span><span>DANA</span><span>ShopeePay</span><span>Virtual Account</span><span>Kartu</span></div>
+      </div>
+      <div><h3>Belanja</h3><ul><li><a href="catalog.html?line=calm">Calm</a></li><li><a href="catalog.html?line=flow">Flow</a></li><li><a href="catalog.html?line=pulse">Pulse</a></li></ul></div>
+      <div><h3>Bantuan</h3><ul><li><a href="#">Cek pesanan</a></li><li><a href="help.html#ukuran">Panduan ukuran</a></li><li><a href="help.html#pengiriman">Pengiriman</a></li><li><a href="help.html#tukar">Tukar ukuran</a></li><li><a href="help.html#faq">FAQ</a></li></ul></div>
+      <div><h3>Hubungi</h3><ul><li><a href="#"><i class="ti ti-brand-whatsapp" aria-hidden="true"></i> WhatsApp</a></li><li><a href="#"><i class="ti ti-brand-instagram" aria-hidden="true"></i> Instagram</a></li><li><a href="#"><i class="ti ti-mail" aria-hidden="true"></i> Email</a></li></ul></div>
+    </div>
+    <div class="legal caption"><span>© 2026 Raku</span><span><a href="#">Privasi</a> · <a href="#">Syarat</a></span></div>
+  </div>
+</footer>
+<script>
+  // step text: wrap each word, then light up words in order as the section scrolls through the pinned area
+  (() => {
+    const p = document.getElementById('stepline');
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    [...p.childNodes].forEach(n => {
+      if (n.nodeType !== 3) return;
+      const frag = document.createDocumentFragment();
+      n.textContent.split(/(\s+)/).forEach(t => {
+        if (!t) return;
+        if (/^\s+$/.test(t)) return frag.append(t);
+        const s = document.createElement('span'); s.className = 'w'; s.textContent = t; frag.append(s);
+      });
+      n.replaceWith(frag);
+    });
+    const steps = [...p.querySelectorAll('.w, .pill')];
+    const sec = p.closest('.stepline');
+    let lit = -1, ticking = false;
+    const update = () => {
+      ticking = false;
+      const r = sec.getBoundingClientRect(), range = r.height - innerHeight;
+      const progress = Math.min(1, Math.max(0, -r.top / (range * 0.85)));
+      const n = Math.round(progress * steps.length);
+      if (n === lit) return;
+      lit = n;
+      steps.forEach((s, i) => s.classList.toggle('on', i < n));
+    };
+    addEventListener('scroll', () => { if (!ticking) { ticking = true; requestAnimationFrame(update); } }, { passive: true });
+    addEventListener('resize', update);
+    update();
+  })();
+</script>
+<script>
+  // picks rail: line chips filter the one rail
+  (() => {
+    const rail = document.getElementById('picks-rail');
+    const cards = [...rail.querySelectorAll('.card')];
+    const all = document.getElementById('picks-all');
+    document.querySelectorAll('.picks-chips .fchip').forEach(b => b.addEventListener('click', () => {
+      document.querySelectorAll('.picks-chips .fchip').forEach(x => x.setAttribute('aria-pressed', String(x === b)));
+      cards.forEach(c => (c.hidden = b.dataset.m !== 'all' && c.dataset.line !== b.dataset.m));
+      all.href = 'catalog.html?line=' + b.dataset.m;
+      rail.scrollTo({ left: 0, behavior: 'instant' });
+      if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
+        const delays = [0, 40, 70, 90, 105, 115];
+        cards.filter(c => !c.hidden).slice(0, delays.length).forEach((c, k) => c.animate(
+          [{ opacity: 0, transform: 'translateY(8px)' }, { opacity: 1, transform: 'none' }],
+          { duration: 280, delay: delays[k], easing: 'cubic-bezier(0.23, 1, 0.32, 1)', fill: 'backwards' }));
+      }
+    }));
+  })();
+</script>
+<script>
+  // hero carousel: autoplay 6s (off for reduced motion), pause button, progress lines, arrow keys, swipe
+  (() => {
+    const root = document.querySelector('.hero-carousel');
+    const slides = [...root.querySelectorAll('.hero-slide')];
+    const dots = [...root.querySelectorAll('.hero-dot')];
+    const pauseBtn = root.querySelector('.hero-pause');
+    const DELAY = 6000;
+    root.style.setProperty('--hero-delay', DELAY + 'ms');
+
+    let i = 0, timer = 0, started = 0, remaining = DELAY, running = false;
+    let paused = matchMedia('(prefers-reduced-motion: reduce)').matches; // user/OS pause
+    const holds = new Set(); // temporary holds: keyboard focus, hidden tab
+
+    // timer keeps the time left, so a hold pauses the progress line in place instead of restarting it
+    const start = () => {
+      if (running || paused || holds.size) return;
+      running = true; started = performance.now();
+      timer = setTimeout(() => go(i + 1), remaining);
+    };
+    const halt = () => {
+      if (!running) return;
+      running = false; clearTimeout(timer);
+      remaining = Math.max(0, remaining - (performance.now() - started));
+    };
+    const sync = () => {
+      root.classList.toggle('is-held', holds.size > 0);
+      root.classList.toggle('is-paused', paused);
+    };
+    const hold = (key, on) => {
+      on ? holds.add(key) : holds.delete(key);
+      sync();
+      holds.size ? halt() : start();
+    };
+    const go = n => {
+      halt();
+      i = (n + slides.length) % slides.length;
+      slides.forEach((s, k) => { s.classList.toggle('is-active', k === i); s.toggleAttribute('aria-hidden', k !== i); });
+      dots.forEach((d, k) => d.toggleAttribute('aria-current', k === i));
+      remaining = DELAY;
+      start();
+    };
+    const setPaused = p => {
+      paused = p;
+      pauseBtn.setAttribute('aria-pressed', String(p));
+      pauseBtn.setAttribute('aria-label', p ? 'Putar slide' : 'Jeda slide');
+      pauseBtn.innerHTML = '<i class="ti ti-player-' + (p ? 'play' : 'pause') + '" aria-hidden="true"></i>';
+      sync();
+      if (p) halt(); else { remaining = DELAY; start(); }
+    };
+
+    dots.forEach((d, k) => d.addEventListener('click', () => { if (k !== i) go(k); }));
+    pauseBtn.addEventListener('click', () => setPaused(!paused));
+
+    // autoplay keeps running while the mouse is over the hero; only keyboard focus and a hidden tab hold it
+    // keyboard focus only: a mouse click on a dot also focuses it, and must not freeze autoplay for good
+    root.addEventListener('focusin', e => { if (e.target.matches(':focus-visible')) hold('focus', true); });
+    root.addEventListener('focusout', e => { if (!root.contains(e.relatedTarget)) hold('focus', false); });
+    document.addEventListener('visibilitychange', () => hold('hidden', document.hidden));
+    root.addEventListener('keydown', e => { if (e.key === 'ArrowRight') go(i + 1); if (e.key === 'ArrowLeft') go(i - 1); });
+
+    // swipe: a quick flick counts even when short (velocity), a slow drag needs real distance.
+    // listens on window so a release outside the hero still ends the gesture; presses on buttons are not swipes
+    let sx = null, st = 0;
+    root.addEventListener('pointerdown', e => { if (e.button > 0 || e.target.closest('button')) return; sx = e.clientX; st = performance.now(); });
+    addEventListener('pointerup', e => {
+      if (sx === null) return;
+      const dx = e.clientX - sx, v = Math.abs(dx) / Math.max(1, performance.now() - st);
+      sx = null;
+      if (Math.abs(dx) > 50 || (Math.abs(dx) > 20 && v > 0.11)) go(i + (dx < 0 ? 1 : -1));
+    });
+    addEventListener('pointercancel', () => { sx = null; });
+
+    if (paused) setPaused(true); else go(0);
+  })();
+</script>
+<script>
+  // picks rail: drag to swipe with a mouse; a drag never counts as a click on a card.
+  // release: a flick (smoothed end velocity > 0.11 px/ms) goes to the next card in its direction, a slow drag to the nearest.
+  (() => {
+    const rail = document.getElementById('picks-rail');
+    let x0 = 0, left0 = 0, down = false, moved = false, px = 0, pt = 0, vel = 0;
+    rail.addEventListener('dragstart', e => e.preventDefault());
+    rail.addEventListener('pointerdown', e => {
+      if (e.pointerType !== 'mouse' || e.button !== 0) return;
+      down = true; moved = false; x0 = px = e.clientX; pt = performance.now(); vel = 0; left0 = rail.scrollLeft;
+    });
+    addEventListener('pointermove', e => {
+      if (!down) return;
+      const dx = e.clientX - x0, now = performance.now();
+      if (!moved && Math.abs(dx) > 5) { moved = true; rail.classList.add('is-dragging'); }
+      if (!moved) return;
+      rail.scrollLeft = left0 - dx;
+      vel = 0.7 * vel + 0.3 * ((e.clientX - px) / Math.max(1, now - pt)); // only the end of the gesture should count
+      px = e.clientX; pt = now;
+    });
+    addEventListener('pointerup', () => {
+      if (!down) return;
+      down = false;
+      rail.classList.remove('is-dragging');
+      if (!moved) return;
+      if (performance.now() - pt > 100) vel = 0; // held still before letting go: not a flick
+      const base = rail.getBoundingClientRect().left, cur = rail.scrollLeft;
+      const lefts = [...rail.querySelectorAll('.card:not([hidden])')].map(c => c.getBoundingClientRect().left - base + cur);
+      const nearest = lefts.reduce((best, x) => Math.abs(x - cur) < Math.abs(best - cur) ? x : best, 0);
+      const to = Math.abs(vel) > 0.11
+        ? (vel < 0 ? (lefts.find(x => x > cur + 1) ?? lefts.at(-1)) : ([...lefts].reverse().find(x => x < cur - 1) ?? 0))
+        : nearest;
+      // next tick: a scrollTo in the same task that re-enables snap is ignored
+      setTimeout(() => rail.scrollTo({ left: to, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }), 0);
+    });
+    rail.addEventListener('click', e => { if (moved) { e.preventDefault(); e.stopPropagation(); moved = false; } }, true);
+  })();
+</script>
+<script>
+  // statement: reveal once when it scrolls into view
+  (() => {
+    const s = document.querySelector('.statement');
+    new IntersectionObserver(([e], io) => { if (e.isIntersecting) { s.classList.add('in'); io.disconnect(); } }, { threshold: 0.4 }).observe(s);
+  })();
+</script>
+</body>
+</html>

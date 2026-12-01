@@ -1,0 +1,349 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Raku Calm 01 — Raku</title>
+<link rel="icon" href="../assets/logo/logo-mark.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../assets/design-tokens.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@3.19.0/dist/tabler-icons.min.css">
+<link rel="stylesheet" href="../assets/components.css">
+<link rel="stylesheet" href="../assets/layout.css">
+<script src="../assets/nav.js" defer></script>
+<style>
+  .mega-grid { grid-template-columns: repeat(2, 1fr) 1.3fr; } /* Brand column removed (one brand). Move to layout.css when every page is updated */
+  /* page layout: Product detail */
+  body { padding-bottom: 88px; } /* room for the mobile buy bar */
+
+  .crumbs { font-size: var(--text-caption); color: var(--text-secondary); padding: var(--space-md) 0; display: flex; gap: var(--space-xs); flex-wrap: wrap; }
+  .crumbs a { text-decoration: none; }
+  .crumbs a:hover { text-decoration: underline; }
+
+  .pdp { display: grid; gap: var(--space-lg); }
+
+  .gallery { position: relative; margin: 0 calc(-1 * var(--space-md)); }
+  .shots { display: grid; grid-auto-flow: column; grid-auto-columns: 100%; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; }
+  .shots::-webkit-scrollbar { display: none; }
+  .shot { scroll-snap-align: start; aspect-ratio: 4 / 5; background: var(--bg-surface); display: grid; place-items: center; color: var(--text-secondary); font-size: var(--text-caption); }
+  .counter { position: absolute; right: var(--space-md); bottom: var(--space-md); background: var(--color-white); border-radius: var(--radius-pill); padding: 2px var(--space-sm); font-size: var(--text-caption); }
+
+  .info { display: grid; gap: var(--space-lg); align-content: start; }
+  .info .brand { font-size: var(--text-small); color: var(--text-secondary); text-decoration: none; }
+  .info .brand:hover { text-decoration: underline; }
+  .info h1 { font-size: var(--text-h2); line-height: 1.15; margin: var(--space-xs) 0 var(--space-sm); }
+  .info .price { font-size: var(--text-h3); font-weight: var(--weight-medium); }
+  .orig { color: var(--accent); font-size: var(--text-small); display: flex; gap: var(--space-xs); align-items: center; }
+
+  .size-head { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: var(--space-sm); font-size: var(--text-small); }
+  .sizes { grid-template-columns: repeat(auto-fill, minmax(var(--size-chip-min-width), 1fr)); }
+  .stock { min-height: 20px; margin: var(--space-sm) 0 0; }
+  .alert.error[hidden] { display: none; }
+
+  .buy-inline { display: none; }
+  .btn-block { width: 100%; justify-content: center; }
+
+  .facts { display: grid; gap: var(--space-md); padding: var(--space-md); border: 1px solid var(--border); border-radius: var(--radius-card); font-size: var(--text-small); }
+  .facts div { display: flex; gap: var(--space-sm); align-items: flex-start; }
+  .facts i { font-size: 20px; }
+  .facts b { font-weight: var(--weight-medium); display: block; }
+
+  details { border-top: 1px solid var(--border); }
+  details:last-of-type { border-bottom: 1px solid var(--border); }
+  summary { list-style: none; cursor: pointer; padding: var(--space-md) 0; display: flex; justify-content: space-between; align-items: center; font-weight: var(--weight-medium); min-height: 44px; }
+  summary::-webkit-details-marker { display: none; }
+  summary::after { content: "+"; font-weight: var(--weight-regular); font-size: 20px; }
+  details[open] summary::after { content: "−"; }
+  details > div { padding-bottom: var(--space-md); font-size: var(--text-small); color: var(--text-secondary); }
+  details dl { display: grid; grid-template-columns: 120px 1fr; gap: var(--space-sm); margin: 0; }
+  details dt { color: var(--text-secondary); }
+  details dd { margin: 0; color: var(--text-primary); }
+
+  .buybar { position: fixed; left: 0; right: 0; bottom: 0; z-index: 20; background: var(--color-white); border-top: 1px solid var(--border); padding: var(--space-sm) var(--space-md) calc(var(--space-sm) + env(safe-area-inset-bottom)); display: flex; gap: var(--space-md); align-items: center; }
+  .buybar .p { display: grid; font-size: var(--text-caption); color: var(--text-secondary); }
+  .buybar .p b { font-size: var(--text-body); color: var(--text-primary); font-weight: var(--weight-medium); }
+  .buybar .btn { flex: 1; justify-content: center; }
+
+  /* cart drawer: real overlay version of the component */
+  .cart { position: fixed; inset: 0; z-index: 30; background: var(--scrim); display: flex; justify-content: flex-end; align-items: flex-end; }
+  .cart[hidden] { display: none; }
+  .cart .drawer { border-radius: var(--radius-card) var(--radius-card) 0 0; width: 100%; max-height: 90vh; overflow: auto; animation: up var(--duration-base) var(--ease-out); }
+  @keyframes up { from { transform: translateY(24px); opacity: 0; } }
+  @keyframes left { from { transform: translateX(24px); opacity: 0; } }
+
+  .toast-wrap { position: fixed; left: 0; right: 0; bottom: 96px; display: flex; justify-content: center; z-index: 40; pointer-events: none; }
+  .toast-wrap .toast[hidden] { display: none; }
+
+  dialog { border: 0; border-radius: var(--radius-card); padding: var(--space-lg); width: min(480px, calc(100% - 2 * var(--space-md))); box-shadow: var(--shadow-overlay); color: var(--text-primary); }
+  dialog::backdrop { background: var(--scrim); }
+  dialog table { width: 100%; border-collapse: collapse; font-size: var(--text-small); margin: var(--space-md) 0; }
+  dialog th, dialog td { text-align: left; padding: var(--space-sm); border-bottom: 1px solid var(--border); }
+  dialog th { font-weight: var(--weight-medium); }
+
+  @media (min-width: 768px) {
+    .gallery { margin: 0; }
+    .shots { grid-auto-flow: row; grid-template-columns: 1fr 1fr; gap: var(--space-sm); overflow: visible; }
+    .shot { border-radius: var(--radius-photo); }
+    .shot:first-child { grid-column: 1 / -1; }
+    .counter { display: none; }
+  }
+  @media (min-width: 1024px) {
+    body { padding-bottom: 0; }
+    .pdp { grid-template-columns: 1.3fr 1fr; gap: var(--space-2xl); align-items: start; }
+    .info { position: sticky; top: calc(var(--header-height) + var(--space-lg)); }
+    .buy-inline { display: block; }
+    .buybar { display: none; }
+    .cart { align-items: stretch; }
+    .cart .drawer { width: var(--drawer-width); max-height: none; border-radius: 0; animation-name: left; }
+    .toast-wrap { bottom: var(--space-xl); }
+  }
+  @media (prefers-reduced-motion: reduce) { .cart .drawer { animation: none; } }
+</style>
+</head>
+<body>
+
+<header class="header site-header">
+  <button class="menu" aria-label="Menu"><i class="ti ti-menu-2" aria-hidden="true"></i></button>
+  <a href="home.html" aria-label="Raku, beranda"><img src="../assets/logo/logo-wordmark.svg" alt="" height="26"></a>
+  <nav aria-label="Utama">
+    <div class="nav-item has-mega">
+      <button class="nav-link" aria-expanded="false" aria-controls="mega-shop">Shop <i class="ti ti-chevron-down" aria-hidden="true"></i></button>
+      <div class="mega" id="mega-shop" hidden>
+        <div class="wrap mega-grid">
+          <div><h3>Lini</h3><ul><li><a href="catalog.html?line=calm">Calm</a></li><li><a href="catalog.html?line=flow">Flow</a></li><li><a href="catalog.html?line=pulse">Pulse</a></li></ul></div>
+          <div><h3>Kategori</h3><ul><li><a href="#">Sneakers</a></li><li><a href="#">Running</a></li><li><a href="#">Loafer & derby</a></li><li><a href="#">Boots</a></li><li><a href="#">Sandal</a></li></ul></div>
+          <a class="mega-feature" href="catalog.html?line=all"><b>Semua sepatu</b><span class="muted">Lihat seluruh koleksi <i class="ti ti-arrow-right" aria-hidden="true"></i></span></a>
+        </div>
+      </div>
+    </div>
+    <div class="nav-item"><a class="nav-link" href="story.html">Our Story</a></div>
+    <div class="nav-item"><a class="nav-link" href="help.html">Help</a></div>
+  </nav>
+  <div class="icons">
+    <a href="#" aria-label="Cari"><i class="ti ti-search" aria-hidden="true"></i></a>
+    <a href="auth.html" class="acct" aria-label="Akun"><i class="ti ti-user" aria-hidden="true"></i></a>
+    <a href="#" id="cart-icon" aria-label="Keranjang, 0 barang"><i class="ti ti-shopping-bag" aria-hidden="true"></i><span class="count" id="cart-count"></span></a>
+  </div>
+</header>
+
+<div class="mnav" id="mnav" hidden>
+  <div class="mnav-panel" role="dialog" aria-modal="true" aria-label="Menu">
+    <div class="mnav-head"><img src="../assets/logo/logo-wordmark.svg" alt="Raku" height="24"><button id="mnav-close" aria-label="Tutup menu"><i class="ti ti-x" aria-hidden="true"></i></button></div>
+    <details open><summary>Shop</summary><ul>
+      <li><a href="catalog.html?line=calm">Calm</a></li><li><a href="catalog.html?line=flow">Flow</a></li><li><a href="catalog.html?line=pulse">Pulse</a></li><li><a class="big" href="catalog.html?line=all">Semua sepatu</a></li>
+    </ul></details>
+    <a class="big" href="story.html">Our Story</a>
+    <a class="big" href="help.html">Help</a>
+    <hr>
+    <div class="sub"><a href="auth.html"><i class="ti ti-user" aria-hidden="true"></i>Masuk / daftar</a><a href="#"><i class="ti ti-package" aria-hidden="true"></i>Cek pesanan</a><a href="#"><i class="ti ti-brand-whatsapp" aria-hidden="true"></i>Chat WhatsApp</a></div>
+  </div>
+</div>
+
+<main class="wrap">
+  <nav class="crumbs" aria-label="Breadcrumb"><a href="home.html">Beranda</a><span aria-hidden="true">/</span><a href="catalog.html?line=calm">Calm</a><span aria-hidden="true">/</span><span aria-current="page">Raku Calm 01</span></nav>
+
+  <div class="pdp">
+    <div class="gallery" aria-label="Foto produk">
+      <div class="shots" id="shots">
+        <div class="shot">foto 1 · samping (hero)</div>
+        <div class="shot">foto 2 · atas</div>
+        <div class="shot">foto 3 · sol</div>
+        <div class="shot">foto 4 · belakang</div>
+        <div class="shot">foto 5 · detail</div>
+      </div>
+      <span class="counter" id="counter" aria-live="polite">1 / 5</span>
+    </div>
+
+    <div class="info">
+      <div>
+        <a class="brand" href="catalog.html?line=calm">Calm</a>
+        <h1>Raku Calm 01</h1>
+        <div class="price">Rp 389.000</div>
+      </div>
+      <!-- DRAFT: klaim "rancangan sendiri, dibuat di Indonesia" belum dikonfirmasi -->
+      <div class="orig"><i class="ti ti-circle-check" aria-hidden="true"></i>Rancangan sendiri · dibuat di Indonesia</div>
+
+      <div>
+        <div class="size-head"><span id="size-label">Ukuran (EU)</span><button class="btn btn-text" id="open-guide" style="font-size: var(--text-small); text-decoration: underline;">Panduan ukuran</button></div>
+        <div class="sizes" id="sizes" role="group" aria-labelledby="size-label" aria-describedby="size-error">
+          <button class="size" aria-pressed="false" data-stock="3">39</button>
+          <button class="size" aria-pressed="false" data-stock="5">40</button>
+          <button class="size" aria-pressed="false" data-stock="2">41</button>
+          <button class="size" aria-pressed="false" data-stock="0" disabled aria-label="42, habis">42</button>
+          <button class="size" aria-pressed="false" data-stock="1">43</button>
+          <button class="size" aria-pressed="false" data-stock="4">44</button>
+        </div>
+        <p class="alert error" id="size-error" hidden><i class="ti ti-alert-circle" aria-hidden="true"></i>Pilih ukuran dulu.</p>
+        <p class="caption stock" id="stock" aria-live="polite">Ragu di antara dua ukuran? Lihat panduan ukuran.</p>
+      </div>
+
+      <div class="buy-inline"><button class="btn btn-primary btn-block" data-add>Tambah ke keranjang</button></div>
+
+      <div class="facts">
+        <div><i class="ti ti-truck" aria-hidden="true"></i><span><b>Tiba 2–4 hari ke Jakarta Selatan</b><span class="muted">Ongkir mulai Rp 12.000. <a href="#">Ubah lokasi</a></span></span></div>
+        <div><i class="ti ti-arrows-exchange" aria-hidden="true"></i><span><b>Tukar ukuran 7 hari</b><span class="muted">Kondisi baru, box lengkap.</span></span></div>
+      </div>
+
+      <div>
+        <details open>
+          <summary>Deskripsi</summary>
+          <div><p style="margin: 0;">Sneakers harian dengan siluet bersih, dirancang sendiri dan dibuat di Indonesia. Warnanya mudah dipadu, dari kampus sampai kondangan santai.</p></div>
+        </details>
+        <details>
+          <summary>Spesifikasi</summary>
+          <div><dl>
+            <!-- placeholder: spesifikasi contoh, belum data sungguhan -->
+            <dt>Lini</dt><dd>Calm</dd>
+            <dt>Warna</dt><dd>Off white (contoh)</dd>
+            <dt>Upper</dt><dd>Canvas (contoh)</dd>
+            <dt>Sol</dt><dd>Karet (contoh)</dd>
+            <dt>Isi box</dt><dd>Sepasang sepatu, box, tag</dd>
+          </dl></div>
+        </details>
+        <details>
+          <summary>Pengiriman & tukar ukuran</summary>
+          <div><p style="margin: 0;">Dikirim dari Jakarta di hari yang sama untuk pesanan sebelum 15:00. Pilih JNE, J&T, SiCepat, AnterAja, atau GoSend saat checkout. Ukuran nggak pas? Tukar dalam 7 hari, kondisi baru dan box lengkap.</p></div>
+        </details>
+      </div>
+    </div>
+  </div>
+
+  <section>
+    <div class="sec-head"><h2>Mungkin kamu suka</h2><a href="catalog.html?line=calm">Lihat Calm <i class="ti ti-arrow-right" aria-hidden="true"></i></a></div>
+    <div class="rail">
+      <!-- placeholder: model dan harga contoh -->
+      <a class="card" href="#"><div class="photo">foto 4:5</div><div class="meta">Sneakers</div><div class="name">Raku Calm 02</div><div class="price">Rp 399.000</div></a>
+      <a class="card" href="#"><div class="photo">foto 4:5</div><div class="meta">Slip-on</div><div class="name">Raku Calm 03</div><div class="price">Rp 429.000</div></a>
+      <a class="card" href="#"><div class="photo">foto 4:5</div><div class="meta">Sneakers</div><div class="name">Raku Calm 04</div><div class="price">Rp 369.000</div></a>
+      <a class="card" href="#"><div class="photo">foto 4:5</div><div class="meta">Sneakers</div><div class="name">Raku Calm 05</div><div class="price">Rp 349.000</div></a>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <div class="wrap">
+    <div class="foot">
+      <div class="stack" style="gap: var(--space-md); align-content: start;">
+        <img src="../assets/logo/logo-wordmark.svg" alt="Raku" height="32" style="justify-self: start;">
+        <p class="muted" style="margin: 0; max-width: 32ch;">Pilih pas. Jalan santai.</p>
+        <div class="pay" aria-label="Metode pembayaran"><span>QRIS</span><span>GoPay</span><span>OVO</span><span>DANA</span><span>ShopeePay</span><span>Virtual Account</span><span>Kartu</span></div>
+      </div>
+      <div><h3>Belanja</h3><ul><li><a href="catalog.html?line=calm">Calm</a></li><li><a href="catalog.html?line=flow">Flow</a></li><li><a href="catalog.html?line=pulse">Pulse</a></li></ul></div>
+      <div><h3>Bantuan</h3><ul><li><a href="#">Cek pesanan</a></li><li><a href="help.html#ukuran">Panduan ukuran</a></li><li><a href="help.html#pengiriman">Pengiriman</a></li><li><a href="help.html#tukar">Tukar ukuran</a></li><li><a href="help.html#faq">FAQ</a></li></ul></div>
+      <div><h3>Hubungi</h3><ul><li><a href="#"><i class="ti ti-brand-whatsapp" aria-hidden="true"></i> WhatsApp</a></li><li><a href="#"><i class="ti ti-brand-instagram" aria-hidden="true"></i> Instagram</a></li><li><a href="#"><i class="ti ti-mail" aria-hidden="true"></i> Email</a></li></ul></div>
+    </div>
+    <div class="legal caption"><span>© 2026 Raku</span><span><a href="#">Privasi</a> · <a href="#">Syarat</a></span></div>
+  </div>
+</footer>
+
+<div class="buybar">
+  <div class="p"><span id="bar-size">Pilih ukuran</span><b>Rp 389.000</b></div>
+  <button class="btn btn-primary" data-add>Tambah ke keranjang</button>
+</div>
+
+<div class="cart" id="cart" hidden>
+  <div class="drawer" role="dialog" aria-modal="true" aria-labelledby="cart-title">
+    <div class="row" style="justify-content: space-between;"><b id="cart-title" style="font-weight: var(--weight-medium);">Keranjang (1)</b><button class="btn btn-text" id="cart-close" aria-label="Tutup keranjang"><i class="ti ti-x" style="font-size: 20px;"></i></button></div>
+    <div class="item"><div class="thumb"></div><div><div style="font-size: var(--text-small);">Raku Calm 01</div><div class="caption">Calm · EU <span id="cart-size"></span></div><div class="qty"><button aria-label="Hapus"><i class="ti ti-trash"></i></button><span>1</span><button aria-label="Tambah">+</button></div></div><div style="font-size: var(--text-small); font-weight: var(--weight-medium);">Rp 389.000</div></div>
+    <div class="total"><span>Subtotal</span><b style="font-weight: var(--weight-medium);">Rp 389.000</b></div>
+    <span class="caption">Ongkir dihitung saat checkout.</span>
+    <a class="btn btn-primary btn-block" href="checkout.html" style="text-decoration: none;">Checkout</a>
+    <button class="btn btn-text" id="cart-continue" style="justify-self: center;">Lanjut belanja</button>
+  </div>
+</div>
+
+<div class="toast-wrap"><span class="toast" id="toast" role="status" hidden><i class="ti ti-check" aria-hidden="true"></i>Ditambahkan ke keranjang.</span></div>
+
+<dialog id="guide" aria-labelledby="guide-title">
+  <div class="row" style="justify-content: space-between;"><h2 id="guide-title" style="font-size: var(--text-h3); font-family: var(--font-body); font-weight: var(--weight-medium); margin: 0;">Panduan ukuran Raku</h2><button class="btn btn-text" id="guide-close" aria-label="Tutup"><i class="ti ti-x" style="font-size: 20px;"></i></button></div>
+  <table>
+    <thead><tr><th>EU</th><th>US (pria)</th><th>UK</th><th>Panjang kaki</th></tr></thead>
+    <tbody>
+      <tr><td>39</td><td>6</td><td>6</td><td>24,5 cm</td></tr>
+      <tr><td>40</td><td>7</td><td>7</td><td>25,5 cm</td></tr>
+      <tr><td>41</td><td>7,5</td><td>7,5</td><td>26 cm</td></tr>
+      <tr><td>42</td><td>8,5</td><td>8,5</td><td>27 cm</td></tr>
+      <tr><td>43</td><td>9,5</td><td>9,5</td><td>28 cm</td></tr>
+      <tr><td>44</td><td>10</td><td>10</td><td>28,5 cm</td></tr>
+    </tbody>
+  </table>
+  <p class="muted" style="margin: 0;">Ukur dari tumit ke ujung jari terpanjang, sore hari. Kalau di antara dua ukuran, pilih yang lebih besar.</p>
+</dialog>
+
+<script>
+  // demo behavior only; real stock and cart come from the backend
+  const sizes = [...document.querySelectorAll('#sizes .size')];
+  const err = document.getElementById('size-error');
+  const stock = document.getElementById('stock');
+  const barSize = document.getElementById('bar-size');
+  let picked = null;
+
+  sizes.forEach(b => b.addEventListener('click', () => {
+    if (b.disabled) return;
+    picked = b;
+    sizes.forEach(x => x.setAttribute('aria-pressed', String(x === b)));
+    document.getElementById('sizes').classList.remove('is-error');
+    err.hidden = true;
+    const n = Number(b.dataset.stock);
+    stock.textContent = n <= 2 ? `Stok tinggal ${n}.` : 'Stok tersedia.';
+    barSize.textContent = `EU ${b.textContent}`;
+  }));
+
+  const cart = document.getElementById('cart');
+  const drawer = cart.querySelector('.drawer');
+  let lastFocus = null;
+  const openCart = () => {
+    lastFocus = document.activeElement;
+    document.getElementById('cart-size').textContent = picked.textContent;
+    document.getElementById('cart-count').textContent = '1';
+    document.getElementById('cart-icon').setAttribute('aria-label', 'Keranjang, 1 barang');
+    cart.hidden = false;
+    document.body.style.overflow = 'hidden';
+    document.getElementById('cart-close').focus();
+  };
+  const closeCart = () => {
+    cart.hidden = true;
+    document.body.style.overflow = '';
+    if (lastFocus) lastFocus.focus();
+  };
+
+  document.querySelectorAll('[data-add]').forEach(btn => btn.addEventListener('click', () => {
+    if (!picked) {
+      err.hidden = false;
+      document.getElementById('sizes').classList.add('is-error');
+      document.getElementById('sizes').scrollIntoView({ block: 'center', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+      sizes.find(s => !s.disabled).focus({ preventScroll: true });
+      return;
+    }
+    openCart();
+    const t = document.getElementById('toast');
+    t.hidden = false;
+    clearTimeout(t._h);
+    t._h = setTimeout(() => (t.hidden = true), 3000);
+  }));
+
+  document.getElementById('cart-close').addEventListener('click', closeCart);
+  document.getElementById('cart-continue').addEventListener('click', closeCart);
+  cart.addEventListener('click', e => { if (e.target === cart) closeCart(); });
+  document.addEventListener('keydown', e => {
+    if (cart.hidden) return;
+    if (e.key === 'Escape') return closeCart();
+    if (e.key !== 'Tab') return;
+    const f = [...drawer.querySelectorAll('button, a[href]')];
+    const first = f[0], last = f[f.length - 1];
+    if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
+    else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+  });
+
+  const guide = document.getElementById('guide');
+  document.getElementById('open-guide').addEventListener('click', () => guide.showModal());
+  document.getElementById('guide-close').addEventListener('click', () => guide.close());
+  guide.addEventListener('click', e => { if (e.target === guide) guide.close(); });
+
+  const shots = document.getElementById('shots');
+  shots.addEventListener('scroll', () => {
+    const i = Math.round(shots.scrollLeft / shots.clientWidth) + 1;
+    document.getElementById('counter').textContent = `${i} / ${shots.children.length}`;
+  }, { passive: true });
+</script>
+</body>
+</html>
