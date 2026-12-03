@@ -211,7 +211,7 @@ export class OrdersService {
             method: order.paymentMethod ?? undefined,
             startTime: new Date(order.createdAt),
             expiryMinutes: PAYMENT_WINDOW_MS / 60_000,
-            finishUrl: `${webUrl()}/orders/${order.id}`,
+            finishUrl: `${webUrl()}/pembayaran/${order.id}`,
           });
         } catch (error) {
           this.logger.error(`Could not start the payment for ${order.number}`, error);
@@ -278,7 +278,7 @@ export class OrdersService {
           `Your Order ${order.number} is on its way.`,
           `Courier: ${courier}`,
           `Tracking number: ${trackingNumber}`,
-          `See your Order: ${webUrl()}/orders/${id}`,
+          `See your Order: ${await this.orderLink(order)}`,
         ].join('\n'),
       },
       orderEmailJobId(id, 'shipped'),
@@ -296,7 +296,7 @@ export class OrdersService {
     await this.queueEndedEmail(
       ended,
       'cancelled',
-      `Your Order ${ended.number} has been cancelled by the Store. If you already paid, your payment will be refunded.\nSee your Order: ${webUrl()}/orders/${id}`,
+      `Your Order ${ended.number} has been cancelled by the Store. If you already paid, your payment will be refunded.\nSee your Order: ${await this.orderLink(ended)}`,
     );
     if (before.status === 'pending_payment') await this.expirePayment(ended.number);
     return order;
@@ -487,7 +487,7 @@ export class OrdersService {
       {
         to: order.contactEmail,
         subject: `Payment received for Order ${order.number}`,
-        text: `We received your payment of Rp${order.total} for Order ${order.number}. We will ship it soon.\nSee your Order: ${webUrl()}/orders/${order.id}`,
+        text: `We received your payment of Rp${order.total} for Order ${order.number}. We will ship it soon.\nSee your Order: ${await this.orderLink(order)}`,
       },
       orderEmailJobId(order.id, 'paid'),
     );
@@ -573,9 +573,15 @@ export class OrdersService {
       `Total: Rp${order.total}`,
       ...(order.paymentUrl ? [`Pay now: ${order.paymentUrl}`] : []),
       `Please pay by ${deadline} WIB, or the Order expires.`,
-      `See your Order: ${webUrl()}/orders/${order.id}`,
+      `See your Order: ${await this.orderLink(order)}`,
     ].join('\n');
     await this.emails.enqueueAfterCommit({ to: order.contact.email, subject: `Order ${order.number} created`, text }, orderEmailJobId(order.id, 'created'));
+  }
+
+  // A Customer reads their Order at /pesanan/{id}. A Guest has no sign-in to open it, so their link goes to Track order with the number filled in.
+  private async orderLink({ id, number }: { id: string; number: string }) {
+    const row = await this.prisma.order.findUnique({ where: { id }, select: { user: { select: { isAnonymous: true } } } });
+    return row?.user.isAnonymous ? `${webUrl()}/cek-pesanan?number=${number}` : `${webUrl()}/pesanan/${id}`;
   }
 
   // Track order: the Order with this number whose contact email (any case) or phone (normalised) is `contact`.

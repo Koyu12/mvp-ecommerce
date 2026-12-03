@@ -1,0 +1,9 @@
+/* 404 (no HTML in the handoff; built from 404.png). */
+.pg-404 {
+  .nf { padding-top: 144px; padding-bottom: var(--space-3xl); min-height: 60svh; }
+  .nf .eyebrow { margin: 0 0 var(--space-lg); color: var(--text-secondary); font-size: var(--text-small); }
+  .nf h1 { font-size: var(--text-display); line-height: 1.02; }
+  .nf p.lead { margin: var(--space-lg) 0 var(--space-lg); max-width: 40ch; color: var(--text-secondary); font-size: 20px; }
+  .nf .actions { display: flex; gap: var(--space-lg); align-items: center; flex-wrap: wrap; }
+  .nf .actions .btn { text-decoration: none; }
+}

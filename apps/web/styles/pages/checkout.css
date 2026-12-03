@@ -1,0 +1,79 @@
+/* Ported from designs/checkout.html. Scoped under .pg-checkout with CSS nesting so its generic class names stay on this page. */
+
+.pg-checkout {
+
+  /* page layout: Checkout (no nav, no footer: keep focus on paying) */
+  .co-header { height: var(--header-height); border-bottom: 1px solid var(--border); display: flex; align-items: center; justify-content: space-between; }
+  .co-header .back { font-size: var(--text-small); text-decoration: none; display: inline-flex; gap: var(--space-xs); align-items: center; min-height: 44px; }
+  .co-header .secure { font-size: var(--text-caption); color: var(--text-secondary); display: inline-flex; gap: var(--space-xs); align-items: center; }
+
+  .co { display: grid; gap: var(--space-lg); padding-top: var(--space-lg); padding-bottom: var(--space-3xl); }
+  .co h1 { font-size: var(--text-h2); }
+
+  /* order summary: collapsible on mobile, sticky card on desktop */
+  .summary { background: var(--bg-surface); border-radius: var(--radius-card); }
+  .summary > summary { list-style: none; cursor: pointer; padding: var(--space-md); display: flex; justify-content: space-between; align-items: center; min-height: 44px; font-size: var(--text-small); }
+  .summary > summary::-webkit-details-marker { display: none; }
+  .summary > summary b { font-weight: var(--weight-medium); font-size: var(--text-body); }
+  .summary > summary .ti-chevron-down { transition: transform var(--duration-fast) var(--ease-out); }
+  .summary[open] > summary .ti-chevron-down { transform: rotate(180deg); }
+  .sum-body { padding: 0 var(--space-md) var(--space-md); display: grid; gap: var(--space-md); }
+  .item .thumb { background: var(--color-white); }
+  .lines { display: grid; gap: var(--space-sm); font-size: var(--text-small); border-top: 1px solid var(--border); padding-top: var(--space-md); }
+  .lines div { display: flex; justify-content: space-between; }
+  .lines .grand { font-size: var(--text-body); font-weight: var(--weight-medium); border-top: 1px solid var(--border); padding-top: var(--space-sm); }
+  .assure { display: grid; gap: var(--space-xs); font-size: var(--text-caption); color: var(--text-secondary); }
+  .assure .ok { color: var(--accent); }
+
+  /* step cards */
+  .step { border: 1px solid var(--border); border-radius: var(--radius-card); padding: var(--space-lg) var(--space-md); }
+  .step + .step { margin-top: var(--space-md); }
+  .step-head { display: flex; justify-content: space-between; align-items: center; gap: var(--space-md); }
+  .step-head h2 { font-family: var(--font-body); font-size: var(--text-h3); font-weight: var(--weight-medium); margin: 0; display: flex; gap: var(--space-sm); align-items: center; }
+  .num { width: 24px; height: 24px; border-radius: 50%; display: inline-grid; place-items: center; font-size: var(--text-caption); border: 1px solid var(--color-ink); }
+  .step.is-done .num { background: var(--accent); border-color: var(--accent); color: var(--color-white); }
+  .step.is-locked { color: var(--text-secondary); }
+  .step.is-locked .num { border-color: var(--color-line); }
+  .step-body { margin-top: var(--space-lg); display: grid; gap: var(--space-md); }
+  .step-sum { margin: var(--space-sm) 0 0 32px; font-size: var(--text-small); color: var(--text-secondary); }
+  .step:not(.is-open) .step-body { display: none; }
+  .step:not(.is-done) .step-sum, .step:not(.is-done) .edit, .step.is-open .step-sum, .step.is-open .edit { display: none; }
+
+  .field { max-width: none; }
+  .field .opt-label { color: var(--text-secondary); }
+  .two { display: grid; gap: var(--space-md); }
+  select.input { appearance: none; background-image: linear-gradient(45deg, transparent 50%, var(--color-ink) 50%), linear-gradient(135deg, var(--color-ink) 50%, transparent 50%); background-position: calc(100% - 20px) 50%, calc(100% - 15px) 50%; background-size: 5px 5px; background-repeat: no-repeat; padding-right: var(--space-xl); }
+  textarea.input { height: auto; min-height: 88px; padding: var(--space-sm) var(--input-padding-x); resize: vertical; line-height: 1.5; }
+  .help.error[hidden] { display: none; }
+  .note { font-size: var(--text-small); color: var(--text-secondary); margin: 0; }
+  .note a { color: var(--text-primary); }
+
+  /* radio cards: courier + payment */
+  .opts { display: grid; gap: var(--space-sm); border: 0; padding: 0; margin: 0; }
+  .opts legend { font-size: var(--text-small); margin-bottom: var(--space-sm); padding: 0; }
+  .opt { display: grid; grid-template-columns: 20px 1fr auto; gap: var(--space-md); align-items: center; padding: var(--space-md); border: 1px solid var(--border); border-radius: var(--radius-input); cursor: pointer; font-size: var(--text-small); }
+  .opt:hover { border-color: var(--color-stone); }
+  .opt input { accent-color: var(--accent); width: 18px; height: 18px; margin: 0; }
+  .opt:has(input:checked) { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
+  .opt:has(input:focus-visible) { box-shadow: var(--focus-ring); }
+  .opt b { font-weight: var(--weight-medium); display: block; font-size: var(--text-body); }
+  .opt .price { font-weight: var(--weight-medium); }
+  .opts.is-error .opt { border-color: var(--input-border-error); }
+  .pay-icons { display: flex; flex-wrap: wrap; gap: var(--space-xs); margin-top: var(--space-xs); }
+  .pay-icons span { font-size: var(--text-caption); border: 1px solid var(--border); border-radius: var(--radius-input); padding: 0 var(--space-xs); color: var(--text-secondary); }
+
+  .btn-block { width: 100%; justify-content: center; }
+
+  @media (min-width: 768px) {
+    .two { grid-template-columns: 1fr 1fr; }
+    .step { padding: var(--space-lg); }
+  }
+  @media (min-width: 1024px) {
+    .co { grid-template-columns: 1.4fr 1fr; gap: var(--space-2xl); align-items: start; padding-top: var(--space-2xl); }
+    .co-main { order: 1; }
+    .summary { order: 2; position: sticky; top: var(--space-lg); }
+    .summary > summary { pointer-events: none; }
+    .summary > summary .ti-chevron-down { display: none; }
+  }
+
+}

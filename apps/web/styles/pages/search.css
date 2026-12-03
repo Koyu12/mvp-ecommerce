@@ -1,0 +1,27 @@
+/* Search (no HTML in the handoff; built from Search.png). The tab and sort styles are the catalog's. */
+.pg-search {
+  .search { padding-top: var(--space-2xl); }
+  .search-box { display: flex; align-items: center; gap: var(--space-md); border-bottom: 2px solid var(--color-ink); max-width: 880px; }
+  .search-box i { font-size: 24px; }
+  .search-box input { flex: 1; min-width: 0; height: 64px; border: 0; background: none; font: var(--weight-regular) var(--text-h3) var(--font-body); color: var(--text-primary); letter-spacing: var(--heading-tracking); }
+  .search-box input:focus { outline: none; box-shadow: none; }
+  .search-box input::-webkit-search-cancel-button { display: none; }
+  .search-box button { min-width: 44px; min-height: 44px; background: none; border: 0; cursor: pointer; font-size: 22px; color: var(--text-primary); }
+  .search-hint { margin: var(--space-sm) 0 0; }
+  .results-head { margin: var(--space-2xl) 0 var(--space-lg); }
+  .results-head h1 { font-size: var(--text-h2); }
+  .results-head h1 em { font-style: normal; color: var(--text-secondary); }
+  .tabs-row { display: flex; align-items: center; justify-content: space-between; gap: var(--space-md); border-bottom: 1px solid var(--border); margin-bottom: var(--space-lg); }
+  .line-tabs { display: flex; gap: var(--space-lg); overflow-x: auto; scrollbar-width: none; }
+  .line-tabs a { text-decoration: none; padding: var(--space-sm) 0; min-height: 44px; display: inline-flex; align-items: center; gap: var(--space-xs); color: var(--text-secondary); white-space: nowrap; border-bottom: 2px solid transparent; margin-bottom: -1px; }
+  .line-tabs a[aria-current] { color: var(--text-primary); border-color: var(--color-ink); font-weight: var(--weight-medium); }
+  .line-tabs a[aria-current] .n { font-weight: var(--weight-regular); }
+  .line-tabs .n { color: var(--text-secondary); }
+  .sort .input { height: 44px; border: 0; border-bottom: 1px solid var(--color-ink); border-radius: 0; background-color: transparent; padding: 0 22px 0 0; width: auto; font-size: var(--text-small); font-weight: var(--weight-medium); appearance: none; background-image: linear-gradient(45deg, transparent 50%, var(--color-ink) 50%), linear-gradient(135deg, var(--color-ink) 50%, transparent 50%); background-position: calc(100% - 10px) 50%, calc(100% - 5px) 50%; background-size: 5px 5px; background-repeat: no-repeat; }
+  .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+  .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .empty { padding: var(--space-3xl) 0; display: grid; gap: var(--space-sm); justify-items: start; }
+  .empty h2 { margin: 0; }
+  @media (min-width: 768px) { .grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+  @media (min-width: 1280px) { .grid { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+}

@@ -1,0 +1,167 @@
+/* Raku design tokens. Source of truth: docs/brand-guidelines.md */
+@import url('https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,400;9..40,500&display=swap');
+
+:root {
+  /* Color: monochrome base */
+  --color-white: #FFFFFF;
+  --color-mist: #F5F5F4;
+  --color-line: #E5E5E3;
+  --color-disabled: #B5B5B2;
+  --color-stone: #6B6B68;
+  --color-ink: #111111;
+  --color-ink-dark: #000000;
+
+  /* Color: status. There is no accent color (Ink does that job) */
+  --color-error: #D92D20;
+
+  /* Semantic */
+  --bg-page: var(--color-white);
+  --bg-surface: var(--color-mist);
+  --border: var(--color-line);
+  --text-primary: var(--color-ink);
+  --text-secondary: var(--color-stone);
+  --text-disabled: var(--color-disabled);
+  --accent: var(--color-ink); /* no accent color: selected, active and done states use Ink */
+  --success: var(--color-ink);
+  --success-bg: var(--color-mist);
+  --error: var(--color-error);
+  --btn-primary-bg: var(--color-ink);
+  --btn-primary-bg-hover: var(--color-ink-dark);
+  --btn-primary-text: var(--color-white);
+
+  /* Typography */
+  --font-heading: var(--font-dm-sans), system-ui, -apple-system, sans-serif; /* one family: titles differ by size, weight and tracking */
+  --font-body: var(--font-dm-sans), system-ui, -apple-system, sans-serif;
+  --heading-weight: 500;
+  --heading-tracking: -0.025em;
+  --text-display: 64px;
+  --text-h1: 48px;
+  --text-h2: 36px;
+  --text-h3: 20px;
+  --text-body: 16px;
+  --text-small: 14px;
+  --text-caption: 12px;
+  --weight-regular: 400;
+  --weight-medium: 500;
+
+  /* Spacing */
+  --space-xs: 4px;
+  --space-sm: 8px;
+  --space-md: 16px;
+  --space-lg: 24px;
+  --space-xl: 32px;
+  --space-2xl: 48px;
+  --space-3xl: 96px;
+
+  /* Radius */
+  --radius-pill: 9999px;
+  --radius-photo: 0; /* photos and cards are sharp */
+  --radius-card: 0; /* containers are sharp. only pills (actions) and form fields stay rounded */
+  --radius-input: 8px;
+
+  /* Focus, elevation, motion */
+  --focus-ring: 0 0 0 2px var(--color-white), 0 0 0 4px var(--color-ink);
+  --shadow-overlay: 0 8px 32px rgba(17, 17, 17, 0.12);
+  --scrim: rgba(17, 17, 17, 0.4);
+  --duration-fast: 150ms;
+  --duration-base: 250ms;
+  --ease-out: cubic-bezier(0.2, 0, 0, 1);
+  --ease-out-strong: cubic-bezier(0.23, 1, 0.32, 1); /* UI enters, presses, small movement */
+  --ease-in-out-strong: cubic-bezier(0.77, 0, 0.175, 1); /* things that move on screen */
+  --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1); /* drawers and sheets */
+  --duration-press: 160ms;
+
+  /* ---------- Component layer ---------- */
+
+  /* Button */
+  --button-height: 48px;
+  --button-height-sm: 36px;
+  --button-padding-x: var(--space-lg);
+  --button-radius: var(--radius-pill);
+  --button-font-size: var(--text-small);
+  --button-font-weight: var(--weight-medium);
+  --button-primary-bg: var(--btn-primary-bg);
+  --button-primary-bg-hover: var(--btn-primary-bg-hover);
+  --button-primary-fg: var(--btn-primary-text);
+  --button-secondary-border: var(--color-ink);
+  --button-secondary-fg: var(--text-primary);
+  --button-secondary-bg-hover: var(--bg-surface);
+  --button-disabled-bg: var(--color-line);
+  --button-disabled-fg: var(--text-secondary);
+
+  /* Input */
+  --input-height: 48px;
+  --input-padding-x: var(--space-md);
+  --input-radius: var(--radius-input);
+  --input-bg: var(--color-white);
+  --input-border: var(--color-line);
+  --input-border-hover: var(--color-stone);
+  --input-border-focus: var(--color-ink);
+  --input-border-error: var(--error);
+  --input-placeholder: var(--text-secondary);
+  --input-disabled-bg: var(--bg-surface);
+
+  /* Size chip */
+  --size-chip-min-width: 56px;
+  --size-chip-height: 44px;
+  --size-chip-radius: 0;
+  --size-chip-border: var(--color-line);
+  --size-chip-border-hover: var(--color-ink);
+  --size-chip-selected-bg: var(--accent);
+  --size-chip-selected-fg: var(--color-white);
+  --size-chip-oos-fg: var(--text-disabled);
+
+  /* Filter chip */
+  --filter-chip-height: 36px;
+  --filter-chip-radius: var(--radius-pill);
+  --filter-chip-border: var(--color-line);
+  --filter-chip-active-bg: var(--accent);
+  --filter-chip-active-fg: var(--color-white);
+
+  /* Product card */
+  --card-photo-bg: var(--bg-surface);
+  --card-photo-radius: var(--radius-photo);
+  --card-photo-ratio: 4 / 5;
+  --card-gap: var(--space-sm);
+  --card-meta-fg: var(--text-secondary);
+
+  /* Mood tile */
+  --mood-tile-radius: var(--radius-photo);
+  --mood-tile-dark-bg: var(--color-ink);
+  --mood-tile-dark-fg: var(--color-white);
+  --mood-tile-light-bg: var(--bg-surface);
+  --mood-tile-light-fg: var(--text-primary);
+
+  /* Header */
+  --header-height: 64px;
+  --header-bg: var(--color-white);
+  --header-border: var(--color-line);
+
+  /* Drawer (cart, filters on mobile) */
+  --drawer-width: 420px;
+  --drawer-bg: var(--color-white);
+  --drawer-shadow: var(--shadow-overlay);
+
+  /* Toast */
+  --toast-bg: var(--color-ink);
+  --toast-fg: var(--color-white);
+  --toast-radius: var(--radius-card);
+
+  /* Alert (inline message) */
+  --alert-error-fg: var(--error);
+  --alert-success-fg: var(--success);
+  --alert-success-bg: var(--success-bg);
+
+  /* Order timeline */
+  --timeline-done: var(--accent);
+  --timeline-pending: var(--color-line);
+}
+
+@media (max-width: 767px) {
+  :root {
+    --text-display: 40px;
+    --text-h1: 32px;
+    --text-h2: 28px;
+    --text-h3: 18px;
+  }
+}

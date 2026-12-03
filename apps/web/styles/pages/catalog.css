@@ -1,0 +1,80 @@
+/* Ported from designs/catalog.html. Scoped under .pg-catalog with CSS nesting so its generic class names stay on this page. */
+@keyframes up { from { transform: translateY(24px); opacity: 0; } }
+.pg-catalog {
+
+  /* page layout: Catalog (?line=calm|flow|pulse|all) */
+  .crumbs { font-size: var(--text-caption); color: var(--text-secondary); padding: var(--space-md) 0; display: flex; gap: var(--space-xs); }
+  .crumbs a { text-decoration: none; }
+  .cat-head h1 { font-size: var(--text-h1); }
+  .cat-head > p { margin: var(--space-sm) 0 var(--space-lg); max-width: 52ch; }
+  .line-tabs { display: flex; gap: var(--space-lg); overflow-x: auto; border-bottom: 1px solid var(--border); scrollbar-width: none; }
+  .line-tabs a { text-decoration: none; padding: var(--space-sm) 0; min-height: 44px; display: inline-flex; align-items: center; color: var(--text-secondary); white-space: nowrap; border-bottom: 2px solid transparent; margin-bottom: -1px; }
+  .line-tabs a:hover { color: var(--text-primary); }
+  .line-tabs a[aria-current] { color: var(--text-primary); border-color: var(--color-ink); font-weight: var(--weight-medium); }
+
+  .toolbar { display: flex; align-items: center; gap: var(--space-md); padding: var(--space-md) 0; }
+  .toolbar .caption { margin-right: auto; }
+  .sort .input { height: var(--filter-chip-height); border-radius: var(--radius-pill); width: auto; font-size: var(--text-small); padding: 0 var(--space-xl) 0 var(--space-md); appearance: none; background-image: linear-gradient(45deg, transparent 50%, var(--color-ink) 50%), linear-gradient(135deg, var(--color-ink) 50%, transparent 50%); background-position: calc(100% - 18px) 50%, calc(100% - 13px) 50%; background-size: 5px 5px; background-repeat: no-repeat; }
+  .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+  .active { display: flex; flex-wrap: wrap; gap: var(--space-sm); align-items: center; }
+  .active:not(:empty) { padding-bottom: var(--space-md); }
+
+  .cat { display: grid; gap: var(--space-xl); }
+  .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .empty { text-align: center; padding: var(--space-3xl) 0; display: grid; gap: var(--space-sm); justify-items: center; }
+  .empty[hidden], .more[hidden], #more[hidden] { display: none; }
+  .empty h2 { margin: 0; }
+  .more { display: grid; justify-items: center; gap: var(--space-sm); padding-top: var(--space-2xl); }
+
+  /* filters: bottom sheet on mobile, sidebar on desktop */
+  .filters { position: fixed; inset: 0; z-index: 50; background: var(--scrim); display: none; align-items: flex-end; }
+  .filters.is-open { display: flex; }
+  .filters-panel { background: var(--color-white); width: 100%; max-height: 88vh; overflow-y: auto; border-radius: var(--radius-card) var(--radius-card) 0 0; padding: 0 var(--space-md); animation: up var(--duration-base) var(--ease-out); }
+  .filters-head { position: sticky; top: 0; z-index: 1; background: var(--color-white); display: flex; justify-content: space-between; align-items: center; height: 56px; border-bottom: 1px solid var(--border); }
+  .filters-head b { font-weight: var(--weight-medium); }
+  .filters fieldset { border: 0; border-bottom: 1px solid var(--border); margin: 0; padding: var(--space-md) 0; }
+  .filters legend { font-size: var(--text-small); font-weight: var(--weight-medium); padding: 0; margin-bottom: var(--space-sm); float: left; width: 100%; }
+  .checks { clear: both; display: grid; gap: var(--space-xs); }
+  .check { display: flex; gap: var(--space-sm); align-items: center; min-height: 36px; font-size: var(--text-small); cursor: pointer; }
+  .check input { width: 18px; height: 18px; accent-color: var(--accent); margin: 0; }
+  .size-checks { clear: both; display: grid; grid-template-columns: repeat(auto-fill, minmax(52px, 1fr)); gap: var(--space-sm); }
+  .size-check { position: relative; }
+  .size-check input { position: absolute; opacity: 0; inset: 0; margin: 0; }
+  .size-check span { display: grid; place-items: center; height: 40px; border: 1px solid var(--size-chip-border); border-radius: var(--size-chip-radius); font-size: var(--text-small); cursor: pointer; }
+  .size-check span:hover { border-color: var(--size-chip-border-hover); }
+  .size-check input:checked + span { background: var(--size-chip-selected-bg); border-color: var(--size-chip-selected-bg); color: var(--size-chip-selected-fg); }
+  .size-check input:focus-visible + span { box-shadow: var(--focus-ring); }
+  .filters-foot { position: sticky; bottom: 0; background: var(--color-white); display: grid; grid-template-columns: 1fr 2fr; gap: var(--space-sm); padding: var(--space-md) 0 calc(var(--space-md) + env(safe-area-inset-bottom)); }
+  .filters-foot .btn { justify-content: center; }
+
+  @media (min-width: 768px) {
+    .grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  }
+  @media (min-width: 1024px) {
+    .filter-open { display: none; }
+    .cat { grid-template-columns: 280px 1fr; gap: var(--space-2xl); align-items: start; }
+    /* sticky and never scrolls inside: JS sets --filters-top so a list taller than the screen scrolls with the page until its bottom reaches the screen bottom, then stays */
+    .filters, .filters.is-open { position: sticky; inset: auto; top: var(--filters-top, calc(var(--header-height) + var(--space-md))); z-index: auto; background: none; display: block; }
+    .filters-panel { padding: 0; border-radius: 0; max-height: none; overflow: visible; animation: none; }
+    .filters-head, .filters-foot { display: none; }
+    .filters fieldset:first-of-type { padding-top: 0; }
+    /* compact so the whole list fits on one screen and can stay put (categories in two columns) */
+    .filters fieldset { padding: var(--space-sm) 0; }
+    .filters legend { margin-bottom: 4px; }
+    #f-type { grid-template-columns: 1fr 1fr; column-gap: var(--space-sm); gap: 0 var(--space-sm); }
+    .check { min-height: 28px; }
+    .size-checks { grid-template-columns: repeat(3, 1fr); gap: 6px; }
+    .size-check span { height: 32px; }
+  }
+  @media (min-width: 1280px) { .grid { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+  @media (prefers-reduced-motion: reduce) { .filters-panel { animation: none; } }
+
+  /* match Home: underline-first; rounded pills stay only on the main action ("Lihat N sepatu") */
+  .toolbar .filter-open { height: 44px; padding: 0; border: 0; border-radius: 0; background: none; font-weight: var(--weight-medium); text-decoration: underline; text-underline-offset: 6px; text-decoration-thickness: 1px; }
+  .sort .input { height: 44px; border: 0; border-bottom: 1px solid var(--color-ink); border-radius: 0; background-color: transparent; padding-left: 0; padding-right: 22px; background-position: calc(100% - 10px) 50%, calc(100% - 5px) 50%; font-weight: var(--weight-medium); }
+  #active { column-gap: var(--space-lg); }
+  .active-label { height: 44px; display: inline-flex; align-items: center; font-size: var(--text-small); color: var(--text-secondary); }
+  @media (hover: hover) and (pointer: fine) { #active .fchip:hover { text-decoration: line-through; } } /* hover = this will be removed */
+  #active .fchip { height: 44px; padding: 0; border: 0; border-radius: 0; background: none; color: var(--accent); text-decoration: underline; text-underline-offset: 6px; text-decoration-thickness: 1px; }
+
+}

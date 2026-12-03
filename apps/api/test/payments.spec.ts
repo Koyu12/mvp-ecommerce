@@ -145,7 +145,7 @@ describe('Payment', () => {
       expiryMinutes: 1440,
       method: 'qris',
       customer: { name: 'Ann', email: c.email, phone: '0812' },
-      finishUrl: `http://localhost:3000/orders/${order.id}`,
+      finishUrl: `http://localhost:3000/pembayaran/${order.id}`,
       items: [
         { id: c.variant.sku, name: 'Basic tee', price: 75_000, quantity: 2 },
         { id: 'SHIPPING', name: 'Shipping fee', price: order.shippingFee, quantity: 1 },
@@ -180,7 +180,7 @@ describe('Payment', () => {
     await vi.waitFor(() => expect(c.mails(`Order ${placed!.number} created`)).toHaveLength(1), { timeout: 15_000 });
     const text = String(c.mails(`Order ${placed!.number} created`)[0]!.text);
     expect(text).not.toContain('Pay now');
-    expect(text).toContain(`See your Order: http://localhost:3000/orders/${placed!.id}`);
+    expect(text).toContain(`See your Order: http://localhost:3000/pesanan/${placed!.id}`);
 
     const { body: order } = await c.checkout(key).expect(201);
     expect(order.paymentUrl).toBe(`https://pay.test/${order.number}`);
